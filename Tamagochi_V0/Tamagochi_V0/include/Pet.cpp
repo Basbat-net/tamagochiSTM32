@@ -1,79 +1,133 @@
 #include "Pet.h"
 
-Pet::Pet(float initialWeight, int initialEnergy, int initialHappiness, int initialDirtiness)
-    : weight(initialWeight), energy(initialEnergy),
-    happiness(initialHappiness), dirtiness(initialDirtiness),
-    state(PetState::AWAKE) {
-    updateState();
+Mascota::Mascota(float pesoInicial, int energiaInicial, int felicidadInicial,
+    int suciedadInicial, int comidaInicial)
+    : peso(pesoInicial), energia(energiaInicial),
+    felicidad(felicidadInicial), suciedad(suciedadInicial),
+    comida(comidaInicial), contadorSaltos(0),
+    estado(EstadoMascota::DESPIERTO), causaMuerte("") {
+    actualizarEstado();
 }
 
-void Pet::updateState() {
-    if (state == PetState::DEAD) return;
+void Mascota::actualizarEstado() {
+    if (estado == EstadoMascota::MUERTO) return;
 
-    // Si llega a suciedad máxima o peso crítico, muere
-    if (dirtiness >= 100 || weight <= 1.5f) {
-        state = PetState::DEAD;
+    if (comida >= 250) {
+        estado = EstadoMascota::MUERTO;
+        causaMuerte = "Empache (demasiada comida)";
         return;
     }
 
-    if (energy <= 10) {
-        state = PetState::SLEEPING;
+    if (suciedad >= 100) {
+        estado = EstadoMascota::MUERTO;
+        causaMuerte = "Infeccion por suciedad";
+        return;
     }
-    else if (happiness >= 75) {
-        state = PetState::HAPPY;
+
+    if (energia <= 0) {
+        estado = EstadoMascota::MUERTO;
+        causaMuerte = "Paro cardiaco (sin energia)";
+        return;
     }
-    else if (happiness <= 30 || dirtiness >= 75) {
-        state = PetState::SAD;
+
+    if (peso <= 1.5f) {
+        estado = EstadoMascota::MUERTO;
+        causaMuerte = "Peso critico";
+        return;
+    }
+
+    if (felicidad >= 75 && suciedad < 75) {
+        estado = EstadoMascota::FELIZ;
+    }
+    else if (felicidad <= 30 || suciedad >= 75) {
+        estado = EstadoMascota::TRISTE;
     }
     else {
-        state = PetState::AWAKE;
+        estado = EstadoMascota::DESPIERTO;
     }
 }
 
-void Pet::exercise(uint32_t score) {
-    if (state == PetState::DEAD) return;
+void Mascota::registrarSalto() {
+    if (estado == EstadoMascota::MUERTO) return;
 
-    // Adelgaza según los obstáculos saltados
-    weight -= score * 0.1f;
-    if (weight < 1.5f) weight = 1.5f;
+    // 1. Cada salto gasta 3 de energía y suma 1 de suciedad
+    energia -= 3;
+    if (energia < 0) energia = 0;
 
-    // Gasta energía
-    energy -= static_cast<int>(score * 2);
-    if (energy < 0) energy = 0;
+    suciedad += 1;
+    if (suciedad > 100) suciedad = 100;
 
-    // Sube la felicidad
-    happiness += static_cast<int>(score * 3);
-    if (happiness > 100) happiness = 100;
-
-    // Se ensucia al correr
-    dirtiness += static_cast<int>(score * 2 + 5);
-    if (dirtiness > 100) dirtiness = 100;
-
-    updateState();
-}
-
-float Pet::getWeight() const { return weight; }
-int Pet::getEnergy() const { return energy; }
-int Pet::getHappiness() const { return happiness; }
-int Pet::getDirtiness() const { return dirtiness; }
-PetState Pet::getState() const { return state; }
-
-const char* Pet::getStateName() const {
-    switch (state) {
-    case PetState::AWAKE:    return "Despierto";
-    case PetState::SLEEPING: return "Durmiendo";
-    case PetState::HAPPY:    return "Feliz";
-    case PetState::SAD:      return "Triste";
-    case PetState::DEAD:     return "Muerto";
-    default:                 return "Desconocido";
+    // 2. Recuperar hasta 3 de energía usando puntos de comida (1 comida -> 1 energía)
+    int energiaRecuperar = 3;
+    while (energiaRecuperar > 0 && energia < 100 && comida > 0) {
+        comida -= 1;
+        energia += 1;
+        energiaRecuperar--;
     }
+
+    // 3. Cada 25 saltos pierde 100 gramos (0.1 kg)
+    contadorSaltos++;
+    if (contadorSaltos >= 25) {
+        contadorSaltos = 0;
+        peso -= 0.1f;
+        if (peso < 1.5f) peso = 1.5f;
+    }
+
+    actualizarEstado();
 }
 
-void Pet::clean(int amount) {
-    if (state == PetState::DEAD) return;
+void Mascota::limpiar(int cantidad) {
+    if (estado == EstadoMascota::MUERTO) return;
 
-    dirtiness -= amount;
-    if (dirtiness < 0) dirtiness = 0;
+    suciedad -= cantidad;
+    if (suciedad < 0) suciedad = 0;
 
-    updateState();
+    actualizarEstado();
+}
+
+void Mascota::cambiarComida(int cantidad, bool modoDesobediente) {
+    if (estado == EstadoMascota::MUERTO) return;
+
+    int comidaAnterior = comida;
+    int limiteComida = modoDesobediente ? 250 : 100;
+
+    comida += cantidad;
+    if (comida > limiteComida) comida = limiteComida;
+    if (comida < 0) comida = 0;
+
+    // Si comió comida buena ($), sube 10 puntos de suciedad
+    if (cantidad > 0) {
+        suciedad += 1;
+        if (suciedad > 100) suciedad = 100;
+
+        // Si supera los 100 puntos de comida, cada 10 extra suma 0.25 kg
+        if (modoDesobediente && comida > 100) {
+            int bloquesAntes = (comidaAnterior > 100) ? (comidaAnterior - 100) / 10 : 0;
+            int bloquesAhora = (comida - 100) / 10;
+            if (bloquesAhora > bloquesAntes) {
+                peso += (bloquesAhora - bloquesAntes) * 0.25f;
+            }
+        }
+    }
+
+    actualizarEstado();
+}
+
+float Mascota::obtenerPeso() const { return peso; }
+int Mascota::obtenerEnergia() const { return energia; }
+int Mascota::obtenerFelicidad() const { return felicidad; }
+int Mascota::obtenerSuciedad() const { return suciedad; }
+int Mascota::obtenerComida() const { return comida; }
+EstadoMascota Mascota::obtenerEstado() const { return estado; }
+const char* Mascota::obtenerCausaMuerte() const { return causaMuerte; }
+
+const char* Mascota::obtenerNombreEstado() const {
+    switch (estado) {
+    case EstadoMascota::DESPIERTO: return "Despierto";
+    case EstadoMascota::DURMIENDO: return "Durmiendo";
+    case EstadoMascota::FELIZ:     return "Feliz";
+    case EstadoMascota::TRISTE:    return "Triste";
+    case EstadoMascota::MUERTO:    return "Muerto";
+    default:                       return "Desconocido";
+    }
 }

@@ -1,35 +1,41 @@
 #pragma once
 #include <cstdint>
 
-enum class PetState {
-    AWAKE,      // Despierto
-    SLEEPING,   // Durmiendo
-    HAPPY,      // Feliz
-    SAD,        // Triste
-    DEAD        // Muerto
+enum class EstadoMascota {
+    DESPIERTO,
+    DURMIENDO,
+    FELIZ,
+    TRISTE,
+    MUERTO
 };
 
-class Pet {
+class Mascota {
 private:
-    float weight;       // Peso en kg
-    int energy;         // 0 a 100
-    int happiness;      // 0 a 100
-    int dirtiness;      // 0 (limpio) a 100 (muy sucio)
-    PetState state;
+    float peso;             // Peso en kg
+    int energia;            // 0 a 100
+    int felicidad;          // 0 a 100
+    int suciedad;           // 0 (limpio) a 100 (muy sucio)
+    int comida;             // 0 a 100 (hasta 250 en modo desobediente)
+    int contadorSaltos;     // Acumula saltos para bajar 0.1 kg cada 25
+    EstadoMascota estado;
+    const char* causaMuerte;
 
-    void updateState(); // Recalcula el estado según las estadísticas
+    void actualizarEstado();
 
 public:
-    Pet(float initialWeight = 5.0f, int initialEnergy = 100,
-        int initialHappiness = 50, int initialDirtiness = 10);
+    Mascota(float pesoInicial = 5.0f, int energiaInicial = 100,
+        int felicidadInicial = 50, int suciedadInicial = 10, int comidaInicial = 50);
 
-    void exercise(uint32_t score);
+    void registrarSalto();
+    void limpiar(int cantidad = 10);
+    void cambiarComida(int cantidad,bool modoDesobediente = false);
 
-    void clean(int amount = 10);
-    float getWeight() const;
-    int getEnergy() const;
-    int getHappiness() const;
-    int getDirtiness() const;
-    PetState getState() const;
-    const char* getStateName() const;
+    float obtenerPeso() const;
+    int obtenerEnergia() const;
+    int obtenerFelicidad() const;
+    int obtenerSuciedad() const;
+    int obtenerComida() const;
+    EstadoMascota obtenerEstado() const;
+    const char* obtenerNombreEstado() const;
+    const char* obtenerCausaMuerte() const;
 };

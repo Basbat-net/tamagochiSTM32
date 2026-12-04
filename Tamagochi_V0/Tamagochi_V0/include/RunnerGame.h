@@ -1,41 +1,41 @@
 #pragma once
 #include <cstdint>
 
-struct Entity {
+struct Entidad {
     float x, y;
-    uint8_t w, h;
+    uint8_t ancho, alto;
 };
 
-class RunnerGame {
+class JuegoCorrer {
 public:
-    static constexpr uint8_t SCREEN_W = 128;
-    static constexpr uint8_t SCREEN_H = 64;
-    static constexpr uint8_t GROUND_Y = 54;
+    static constexpr uint8_t ANCHO_PANTALLA = 128;
+    static constexpr uint8_t ALTO_PANTALLA = 64;
+    static constexpr uint8_t SUELO_Y = 54;
 
 private:
-    static constexpr float GRAVITY = 1.1f;
-    static constexpr float JUMP_FORCE = -9.5f;
+    static constexpr float GRAVEDAD = 1.1f;
+    static constexpr float FUERZA_SALTO = -9.5f;
 
-    Entity pet;
-    float petVelY;
-    bool isJumping;
+    Entidad mascota;
+    float velYMascota;
+    bool estaSaltando;
 
-    Entity obstacle;
-    float speed;
+    Entidad obstaculo;
+    float velocidad;
 
-    uint32_t score;
-    bool gameOver;
+    uint32_t puntuacion;
+    bool finJuego;
 
-    bool checkCollision() const;
+    bool comprobarColision() const;
 
 public:
-    RunnerGame();
+    JuegoCorrer();
 
-    void reset();
-    void update(bool jumpPressed);
+    void reiniciar();
+    bool actualizar(bool saltoPulsado); // Devuelve true si se ejecutó un salto
 
-    bool isGameOver() const;
-    uint32_t getScore() const;
-    Entity getPet() const;
-    Entity getObstacle() const;
+    bool esFinJuego() const;
+    uint32_t obtenerPuntuacion() const;
+    Entidad obtenerMascota() const;
+    Entidad obtenerObstaculo() const;
 };

@@ -1,63 +1,68 @@
 #include "RunnerGame.h"
 
-RunnerGame::RunnerGame() {
-    reset();
+JuegoCorrer::JuegoCorrer() {
+    reiniciar();
 }
 
-void RunnerGame::reset() {
-    pet = { 15.0f, static_cast<float>(GROUND_Y - 12), 12, 12 };
-    petVelY = 0.0f;
-    isJumping = false;
+void JuegoCorrer::reiniciar() {
+    mascota = { 15.0f, static_cast<float>(SUELO_Y - 12), 12, 12 };
+    velYMascota = 0.0f;
+    estaSaltando = false;
 
-    obstacle = { static_cast<float>(SCREEN_W), static_cast<float>(GROUND_Y - 12), 8, 12 };
-    speed = 3.0f;
+    obstaculo = { static_cast<float>(ANCHO_PANTALLA), static_cast<float>(SUELO_Y - 12), 8, 12 };
+    velocidad = 3.0f;
 
-    score = 0;
-    gameOver = false;
+    puntuacion = 0;
+    finJuego = false;
 }
 
-bool RunnerGame::checkCollision() const {
-    return (pet.x < obstacle.x + obstacle.w) &&
-        (pet.x + pet.w > obstacle.x) &&
-        (pet.y < obstacle.y + obstacle.h) &&
-        (pet.y + pet.h > obstacle.y);
+bool JuegoCorrer::comprobarColision() const {
+    return (mascota.x < obstaculo.x + obstaculo.ancho) &&
+        (mascota.x + mascota.ancho > obstaculo.x) &&
+        (mascota.y < obstaculo.y + obstaculo.alto) &&
+        (mascota.y + mascota.alto > obstaculo.y);
 }
 
-void RunnerGame::update(bool jumpPressed) {
-    if (gameOver) return;
+bool JuegoCorrer::actualizar(bool saltoPulsado) {
+    if (finJuego) return false;
+
+    bool saltoRealizado = false;
 
     // 1. Iniciar salto
-    if (jumpPressed && !isJumping) {
-        petVelY = JUMP_FORCE;
-        isJumping = true;
+    if (saltoPulsado && !estaSaltando) {
+        velYMascota = FUERZA_SALTO;
+        estaSaltando = true;
+        saltoRealizado = true;
     }
 
     // 2. Física vertical (gravedad)
-    pet.y += petVelY;
-    petVelY += GRAVITY;
+    mascota.y += velYMascota;
+    velYMascota += GRAVEDAD;
 
     // Tope del suelo
-    if (pet.y >= GROUND_Y - pet.h) {
-        pet.y = static_cast<float>(GROUND_Y - pet.h);
-        petVelY = 0.0f;
-        isJumping = false;
+    if (mascota.y >= SUELO_Y - mascota.alto) {
+        mascota.y = static_cast<float>(SUELO_Y - mascota.alto);
+        velYMascota = 0.0f;
+        estaSaltando = false;
     }
 
     // 3. Mover obstáculo
-    obstacle.x -= speed;
-    if (obstacle.x + obstacle.w < 0) {
-        obstacle.x = static_cast<float>(SCREEN_W + 10);
-        score++;
-        if (speed < 7.0f) speed += 0.2f; // Aumenta la dificultad
+    obstaculo.x -= velocidad;
+    if (obstaculo.x + obstaculo.ancho < 0) {
+        obstaculo.x = static_cast<float>(ANCHO_PANTALLA + 10);
+        puntuacion++;
+        if (velocidad < 7.0f) velocidad += 0.2f;
     }
 
     // 4. Comprobar colisión
-    if (checkCollision()) {
-        gameOver = true;
+    if (comprobarColision()) {
+        finJuego = true;
     }
+
+    return saltoRealizado;
 }
 
-bool RunnerGame::isGameOver() const { return gameOver; }
-uint32_t RunnerGame::getScore() const { return score; }
-Entity RunnerGame::getPet() const { return pet; }
-Entity RunnerGame::getObstacle() const { return obstacle; }
+bool JuegoCorrer::esFinJuego() const { return finJuego; }
+uint32_t JuegoCorrer::obtenerPuntuacion() const { return puntuacion; }
+Entidad JuegoCorrer::obtenerMascota() const { return mascota; }
+Entidad JuegoCorrer::obtenerObstaculo() const { return obstaculo; }
