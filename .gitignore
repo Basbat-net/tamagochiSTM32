@@ -1,0 +1,11 @@
+# Ignorar todos los archivos por defecto
+*
+
+# Permitir que Git revise dentro de las subcarpetas
+!*/
+
+# Permitir únicamente archivos .cpp, .h y el propio .gitignore
+!*.slnx
+!*.cpp
+!*.h
+!.gitignore
