@@ -1,0 +1,10 @@
+13:53:31 **** Incremental Build of configuration Debug for project TAMAGOCHI ****
+make -j16 all 
+arm-none-eabi-size  TAMAGOCHI.elf 
+   text	   data	    bss	    dec	    hex	filename
+  44316	    124	   5276	  49716	   c234	TAMAGOCHI.elf
+Finished building: default.size.stdout
+ 
+
+13:53:32 Build Finished. 0 errors, 0 warnings. (took 933ms)
+
