@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="Project1.vcxproj" Id="725eabed-c5c2-4f72-aeab-4acae1c791b0" />
+  <Project Path="Tamagotchi_V0.vcxproj" />
 </Solution>

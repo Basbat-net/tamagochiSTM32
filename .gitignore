@@ -1,11 +1,27 @@
-# Ignorar todos los archivos por defecto
-*
+# --- Visual Studio ---
+.vs/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.user
+*.suo
+*.db
+*.ipch
 
-# Permitir que Git revise dentro de las subcarpetas
-!*/
+# --- Git ignore general pero con excepciones ---
+# Primero ignoramos todos los ejecutables y archivos de compilación
+*.exe
+*.pdb
+*.obj
+*.o
 
-# Permitir únicamente archivos .cpp, .h y el propio .gitignore
+# --- EXCEPCIONES PARA EL PROYECTO ---
+# Queremos que las DLLs de SFML que están en la raíz SÍ se suban
+!openal32.dll
+!sfml-*.dll
+!*.vcxproj
+
+# Queremos que el archivo de solución (.slnx o .sln) SÍ se suba
 !*.slnx
-!*.cpp
-!*.h
-!.gitignore
+!*.sln
