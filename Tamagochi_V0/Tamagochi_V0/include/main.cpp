@@ -9,12 +9,18 @@
 #include "Pet.h"
 #include "RunnerGame.h"
 #include "JuegoCocina.h"
+#include "JuegoToques.h"      // [NUEVO]
+#include "JuegoSecuencia.h"   // [NUEVO]
+#include "JuegoEnfermeria.h"  // [NUEVO]
 
 enum class EstadoApp {
     PANTALLA_PRINCIPAL,
     JUGANDO_CORRER,
     JUGANDO_DUCHA,
     JUGANDO_COCINA,
+    JUGANDO_TOQUES,     // [NUEVO] reacción: máximos toques en 3 s
+    JUGANDO_SECUENCIA,  // [NUEVO] memoria: repetir secuencia I/C/D
+    JUGANDO_ENFERMERIA, // [NUEVO] puzzle para fabricar la medicina
     SALIR
 };
 
@@ -22,6 +28,26 @@ void limpiarBufferTeclado() {
     while (_kbhit()) {
         _getch();
     }
+}
+
+// [NUEVO] Detecta PULSACIONES (flancos): devuelve true solo en el fotograma
+// en que la tecla pasa de suelta a apretada. Así mantenerla pulsada cuenta
+// como un solo toque (igual que pasará con los botones de la STM32).
+bool teclaRecienPulsada(int codigoTecla, bool& estabaPulsada) {
+    bool ahora = (GetAsyncKeyState(codigoTecla) & 0x8000) != 0;
+    bool flanco = ahora && !estabaPulsada;
+    estabaPulsada = ahora;
+    return flanco;
+}
+
+// [NUEVO] Milisegundos reales transcurridos desde la llamada anterior
+uint32_t msDesdeUltimaVez(std::chrono::steady_clock::time_point& anterior) {
+    auto ahora = std::chrono::steady_clock::now();
+    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(ahora - anterior).count();
+    anterior = ahora;
+    if (ms < 0) ms = 0;
+    if (ms > 200) ms = 200;   // por si la consola se queda colgada un momento
+    return static_cast<uint32_t>(ms);
 }
 
 void dibujarPantallaPrincipal(const Mascota& mascota) {
@@ -38,14 +64,23 @@ void dibujarPantallaPrincipal(const Mascota& mascota) {
     std::cout << "  Comida:     " << mascota.obtenerComida() << " / 100\n";
     std::cout << "  Felicidad:  " << mascota.obtenerFelicidad() << " / 100\n";
     std::cout << "  Energia:    " << mascota.obtenerEnergia() << " / 100\n";
-    std::cout << "  Suciedad:   " << mascota.obtenerSuciedad() << " / 100\n\n";
+    std::cout << "  Suciedad:   " << mascota.obtenerSuciedad() << " / 100\n";
+    std::cout << "  Venenos:    " << mascota.obtenerVenenos() << "  (enferma con "        // [NUEVO]
+              << Mascota::VENENOS_ENFERMEDAD_LEVE << ", muere con " << Mascota::VENENOS_MORTAL << ")\n\n";
 
     std::cout << "----------------------------------------\n";
     if (mascota.obtenerEstado() == EstadoMascota::MUERTO) {
         std::cout << "  Tu mascota ha muerto... [ESC] Salir\n";
     }
     else {
-        if (mascota.obtenerSuciedad() >= 90) {
+        // [NUEVO] Si está enferma, solo puede ir a la enfermería (y comer / ducharse)
+        if (mascota.estaEnferma()) {
+            std::cout << "  (x_x) ESTA ENFERMA! Necesita " << mascota.obtenerDosisPendientes()
+                      << " dosis de medicina\n";
+            std::cout << "  [E]     ENFERMERIA: preparar la medicina\n";
+            std::cout << "  [X]     No puede jugar hasta que se cure\n";
+        }
+        else if (mascota.obtenerSuciedad() >= 90) {
             std::cout << "  [X] Demasiado sucia (>=90), se niega a correr\n";
         }
         else {
@@ -53,6 +88,10 @@ void dibujarPantallaPrincipal(const Mascota& mascota) {
         }
         std::cout << "  [C]     Ir a la Cocina (Alimentar)\n";
         std::cout << "  [D]     Duchar a la mascota\n";
+        if (!mascota.estaEnferma()) {                                  // [NUEVO]
+            std::cout << "  [T]     Juego de toques (reaccion)\n";     // [NUEVO]
+            std::cout << "  [M]     Juego de memoria (secuencia)\n";   // [NUEVO]
+        }
         std::cout << "  [ESC]   Salir\n";
     }
     std::cout << "========================================\n";
@@ -169,12 +208,207 @@ void dibujarJuegoCocina(const JuegoCocina& cocina, const Mascota& mascota, bool 
     }
 }
 
+// =====================================================================
+// [NUEVO] Dibujo del juego de TOQUES
+// =====================================================================
+void dibujarJuegoToques(const JuegoToques& juego, const Mascota& mascota) {
+    std::cout << "\033[H";
+    std::cout << "========================================\n";
+    std::cout << "      MINIJUEGO: TOQUES (REACCION)      \n";
+    std::cout << "========================================\n";
+    std::cout << "  [<-] Boton IZQUIERDO     [ESC] Salir   \n\n";
+    std::cout << "  Record: " << std::setw(3) << juego.obtenerRecord()
+              << "    Energia: " << std::setw(3) << mascota.obtenerEnergia() << "      \n\n";
+
+    switch (juego.obtenerFase()) {
+    case FaseToques::PREPARADO:
+        std::cout << "  Preparados... " << static_cast<int>(juego.obtenerSegundosRestantes())
+                  << "                         \n\n";
+        std::cout << "  Cuando empiece, pulsa [<-] lo mas rapido   \n";
+        std::cout << "  que puedas durante 3 segundos!             \n";
+        break;
+
+    case FaseToques::JUGANDO: {
+        int llenos = juego.obtenerPorcentajeRestante() / 5;   // barra de 20
+        std::cout << "  YA! Tiempo: [";
+        for (int i = 0; i < 20; ++i) std::cout << (i < llenos ? '#' : '.');
+        std::cout << "]           \n\n";
+        std::cout << "  TOQUES: " << std::setw(3) << juego.obtenerToques()
+                  << "                                \n";
+        std::cout << "                                             \n";
+        break;
+    }
+
+    case FaseToques::FIN:
+        std::cout << "  TIEMPO!                                    \n\n";
+        std::cout << "  TOQUES: " << std::setw(3) << juego.obtenerToques()
+                  << (juego.esNuevoRecord() ? "   *** NUEVO RECORD! ***" : "                       ")
+                  << "     \n";
+        std::cout << "  Felicidad +" << juego.obtenerFelicidadGanada()
+                  << "   Energia -" << juego.obtenerEnergiaGastada() << "                \n";
+        break;
+    }
+}
+
+// =====================================================================
+// [NUEVO] Dibujo del juego de MEMORIA (secuencia I / C / D)
+// =====================================================================
+void dibujarJuegoSecuencia(const JuegoSecuencia& juego) {
+    Boton encendido = juego.obtenerBotonIluminado();
+
+    std::cout << "\033[H";
+    std::cout << "========================================\n";
+    std::cout << "     MINIJUEGO: MEMORIA (SECUENCIA)     \n";
+    std::cout << "========================================\n";
+    std::cout << "  [<-] I    [v] C    [->] D    [ESC] Salir\n\n";
+    std::cout << "  Ronda: " << std::setw(2) << (juego.obtenerPuntuacion() + 1)
+              << "  (" << std::setw(2) << static_cast<int>(juego.obtenerLongitud()) << " pasos)"
+              << "   Record: " << std::setw(2) << juego.obtenerRecord() << "     \n\n";
+
+    // Tres "botones" dibujados; el encendido se rellena con #
+    const Boton botones[3] = { Boton::IZQUIERDO, Boton::CENTRO, Boton::DERECHO };
+    std::cout << "    ";
+    for (int i = 0; i < 3; ++i) std::cout << "+-------+   ";
+    std::cout << "\n    ";
+    for (int i = 0; i < 3; ++i) {
+        bool on = (botones[i] == encendido);
+        std::cout << (on ? "|#######|   " : "|       |   ");
+    }
+    std::cout << "\n    ";
+    for (int i = 0; i < 3; ++i) {
+        bool on = (botones[i] == encendido);
+        char l = JuegoSecuencia::letraBoton(botones[i]);
+        if (on) std::cout << "|## " << l << " ##|   ";
+        else    std::cout << "|   " << l << "   |   ";
+    }
+    std::cout << "\n    ";
+    for (int i = 0; i < 3; ++i) {
+        bool on = (botones[i] == encendido);
+        std::cout << (on ? "|#######|   " : "|       |   ");
+    }
+    std::cout << "\n    ";
+    for (int i = 0; i < 3; ++i) std::cout << "+-------+   ";
+    std::cout << "\n\n";
+
+    switch (juego.obtenerFase()) {
+    case FaseSecuencia::MOSTRANDO:
+        std::cout << "  Observa la secuencia...                    \n";
+        std::cout << "                                             \n";
+        break;
+    case FaseSecuencia::TU_TURNO: {
+        std::cout << "  TU TURNO: " << static_cast<int>(juego.obtenerPasoActual()) << " / "
+                  << static_cast<int>(juego.obtenerLongitud()) << "                         \n";
+        int llenos = juego.obtenerPorcentajeTiempoTurno() / 5;
+        std::cout << "  Tiempo: [";
+        for (int i = 0; i < 20; ++i) std::cout << (i < llenos ? '#' : '.');
+        std::cout << "]           \n";
+        break;
+    }
+    case FaseSecuencia::ACIERTO:
+        std::cout << "  BIEN! Siguiente ronda...                   \n";
+        std::cout << "                                             \n";
+        break;
+    case FaseSecuencia::FALLO:
+        if (juego.obtenerBotonEsperado() != Boton::NINGUNO) {
+            std::cout << "  FALLO! Tocaba: " << JuegoSecuencia::letraBoton(juego.obtenerBotonEsperado())
+                      << "                          \n";
+        } else {
+            std::cout << "  INCREIBLE! Secuencia maxima completada!    \n";
+        }
+        std::cout << "  Rondas superadas: " << juego.obtenerPuntuacion()
+                  << (juego.esNuevoRecord() ? "   *** NUEVO RECORD! ***" : "                       ")
+                  << "\n";
+        break;
+    }
+}
+
+// =====================================================================
+// [NUEVO] Dibujo de la ENFERMERÍA (puzzle de la medicina)
+// =====================================================================
+void dibujarJuegoEnfermeria(const JuegoEnfermeria& juego, const Mascota& mascota) {
+    std::cout << "\033[H";
+    std::cout << "==================================================\n";
+    std::cout << "        ENFERMERIA: PREPARA LA MEDICINA (x_x)     \n";
+    std::cout << "==================================================\n";
+    std::cout << "  [<-][->] Mover   [v] Cambiar / Mezclar   [ESC] Salir\n";
+    std::cout << "  Dosis que faltan: " << mascota.obtenerDosisPendientes() << "                \n\n";
+
+    std::cout << "  Ingredientes: ";
+    for (uint8_t i = 0; i < JuegoEnfermeria::NUM_INGREDIENTES; ++i) {
+        std::cout << JuegoEnfermeria::letraIngrediente(i) << "=" << JuegoEnfermeria::nombreIngrediente(i) << "  ";
+    }
+    std::cout << "\n  Adivina que ingrediente va en cada frasco (3 distintos)\n";
+    std::cout << "  Pistas:  OK = en su sitio   ~ = va en otro frasco   x = no va\n\n";
+
+    // Historial de mezclas
+    const IntentoFormula* hist = juego.obtenerHistorial();
+    for (uint8_t n = 0; n < JuegoEnfermeria::MAX_INTENTOS; ++n) {
+        std::cout << "  Mezcla " << static_cast<int>(n + 1) << ":  ";
+        if (n < juego.obtenerNumIntentos()) {
+            for (uint8_t f = 0; f < JuegoEnfermeria::NUM_FRASCOS; ++f) {
+                std::cout << "[" << JuegoEnfermeria::letraIngrediente(hist[n].ingredientes[f]) << "] ";
+            }
+            std::cout << "  ->  ";
+            for (uint8_t f = 0; f < JuegoEnfermeria::NUM_FRASCOS; ++f) {
+                std::cout << std::setw(2) << JuegoEnfermeria::textoPista(hist[n].pistas[f]) << "  ";
+            }
+        }
+        else {
+            std::cout << "[ ] [ ] [ ]                       ";
+        }
+        std::cout << "     \n";
+    }
+    std::cout << "\n";
+
+    // Mezcla que se está preparando, con el cursor
+    if (!juego.esFinJuego()) {
+        const uint8_t* prop = juego.obtenerPropuesta();
+        uint8_t cur = juego.obtenerCursor();
+        std::cout << "  Tu formula:  ";
+        for (uint8_t f = 0; f < JuegoEnfermeria::NUM_FRASCOS; ++f) {
+            std::cout << "[ " << JuegoEnfermeria::letraIngrediente(prop[f]) << " ]  ";
+        }
+        std::cout << "[MEZCLAR]          \n";
+        std::cout << "               ";
+        for (uint8_t f = 0; f < JuegoEnfermeria::NUM_FRASCOS; ++f) {
+            std::cout << (cur == f ? " ^^^   " : "       ");
+        }
+        std::cout << (cur == JuegoEnfermeria::POSICION_MEZCLAR ? " ^^^^^^^ " : "         ") << "\n";
+        std::cout << "  Frasco seleccionado: ";
+        if (cur < JuegoEnfermeria::NUM_FRASCOS) {
+            std::cout << JuegoEnfermeria::nombreIngrediente(prop[cur]) << "  ([v] para cambiar)       \n";
+        } else {
+            std::cout << "MEZCLAR  ([v] para probar la formula)   \n";
+        }
+    }
+    else if (juego.haCurado()) {
+        std::cout << "  MEDICINA LISTA! Formula correcta en " << static_cast<int>(juego.obtenerNumIntentos())
+                  << (juego.obtenerNumIntentos() == 1 ? " intento" : " intentos") << ".                \n";
+        std::cout << "                                                    \n\n";
+    }
+    else {
+        const uint8_t* sol = juego.obtenerFormula();
+        std::cout << "  La medicina no ha salido bien... La formula era: ";
+        for (uint8_t f = 0; f < JuegoEnfermeria::NUM_FRASCOS; ++f) {
+            std::cout << "[" << JuegoEnfermeria::letraIngrediente(sol[f]) << "] ";
+        }
+        std::cout << "\n  Tu mascota sigue enferma y se ha debilitado (Energia -"
+                  << juego.obtenerEnergiaGastada() << ")\n\n";
+    }
+}
+
 int main() {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
 
     Mascota miMascota(6.5f, 100, 50, 40, 50);
     JuegoCorrer juegoCorrer;
     JuegoCocina juegoCocina;
+    JuegoToques juegoToques;         // [NUEVO]
+    JuegoSecuencia juegoSecuencia;   // [NUEVO]
+    JuegoEnfermeria juegoEnfermeria; // [NUEVO]
+    // [NUEVO] Estado anterior de cada tecla (para detectar pulsaciones) y reloj
+    bool prevIzq = false, prevCentro = false, prevDer = false;
+    auto ultimoFotograma = std::chrono::steady_clock::now();
     EstadoApp estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
     bool necesitaRedibujar = true;
     bool cocinaDesobediente = false;
@@ -188,7 +422,8 @@ int main() {
 
             if (_kbhit()) {
                 int tecla = _getch();
-                if (tecla == 13 && miMascota.obtenerEstado() != EstadoMascota::MUERTO && miMascota.obtenerSuciedad() < 90) {
+                if (tecla == 13 && miMascota.obtenerEstado() != EstadoMascota::MUERTO && miMascota.obtenerSuciedad() < 90
+                    && !miMascota.estaEnferma()) {   // [NUEVO] enferma no corre
                     juegoCorrer.reiniciar();
                     std::cout << "\033[2J";
                     estadoActual = EstadoApp::JUGANDO_CORRER;
@@ -204,6 +439,32 @@ int main() {
                 else if ((tecla == 'd' || tecla == 'D') && miMascota.obtenerEstado() != EstadoMascota::MUERTO) {
                     estadoActual = EstadoApp::JUGANDO_DUCHA;
                     necesitaRedibujar = true;
+                }
+                // [NUEVO] Minijuegos de botones
+                else if ((tecla == 't' || tecla == 'T') && miMascota.obtenerEstado() != EstadoMascota::MUERTO && !miMascota.estaEnferma()) {
+                    juegoToques.reiniciar();
+                    teclaRecienPulsada(VK_LEFT, prevIzq);   // sincroniza el estado de la tecla
+                    ultimoFotograma = std::chrono::steady_clock::now();
+                    std::cout << "\033[2J";
+                    estadoActual = EstadoApp::JUGANDO_TOQUES;
+                }
+                else if ((tecla == 'm' || tecla == 'M') && miMascota.obtenerEstado() != EstadoMascota::MUERTO && !miMascota.estaEnferma()) {
+                    juegoSecuencia.reiniciar();
+                    teclaRecienPulsada(VK_LEFT, prevIzq);
+                    teclaRecienPulsada(VK_DOWN, prevCentro);
+                    teclaRecienPulsada(VK_RIGHT, prevDer);
+                    ultimoFotograma = std::chrono::steady_clock::now();
+                    std::cout << "\033[2J";
+                    estadoActual = EstadoApp::JUGANDO_SECUENCIA;
+                }
+                // [NUEVO] Enfermería (solo si está enferma)
+                else if ((tecla == 'e' || tecla == 'E') && miMascota.estaEnferma()) {
+                    juegoEnfermeria.reiniciar();
+                    teclaRecienPulsada(VK_LEFT, prevIzq);
+                    teclaRecienPulsada(VK_DOWN, prevCentro);
+                    teclaRecienPulsada(VK_RIGHT, prevDer);
+                    std::cout << "\033[2J";
+                    estadoActual = EstadoApp::JUGANDO_ENFERMERIA;
                 }
                 else if (tecla == 27) {
                     estadoActual = EstadoApp::SALIR;
@@ -265,6 +526,120 @@ int main() {
             }
 
             std::this_thread::sleep_for(std::chrono::milliseconds(33));
+        }
+        // =================================================================
+        // [NUEVO] Juego de TOQUES
+        // =================================================================
+        else if (estadoActual == EstadoApp::JUGANDO_TOQUES) {
+            bool izq = teclaRecienPulsada(VK_LEFT, prevIzq);
+            bool salir = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+
+            bool terminado = juegoToques.actualizar(msDesdeUltimaVez(ultimoFotograma), izq);
+            dibujarJuegoToques(juegoToques, miMascota);
+
+            if (salir) {
+                // Salir a mitad de partida: sin recompensa
+                limpiarBufferTeclado();
+                estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
+                necesitaRedibujar = true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            }
+            else if (terminado) {
+                miMascota.registrarJuego(juegoToques.obtenerFelicidadGanada(),
+                                         juegoToques.obtenerEnergiaGastada());
+                dibujarJuegoToques(juegoToques, miMascota);
+                // Pausa para que no se salte el resultado si sigue pulsando
+                std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+                std::cout << "\nPulsa cualquier tecla para volver al menu...\n";
+                limpiarBufferTeclado();
+                _getch();
+                estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
+                necesitaRedibujar = true;
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        }
+        // =================================================================
+        // [NUEVO] Juego de MEMORIA (secuencia)
+        // =================================================================
+        else if (estadoActual == EstadoApp::JUGANDO_SECUENCIA) {
+            bool izq = teclaRecienPulsada(VK_LEFT, prevIzq);
+            bool cen = teclaRecienPulsada(VK_DOWN, prevCentro);
+            bool der = teclaRecienPulsada(VK_RIGHT, prevDer);
+            bool salir = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+
+            bool terminado = juegoSecuencia.actualizar(msDesdeUltimaVez(ultimoFotograma), izq, cen, der);
+            dibujarJuegoSecuencia(juegoSecuencia);
+
+            if (salir) {
+                limpiarBufferTeclado();
+                estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
+                necesitaRedibujar = true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            }
+            else if (terminado) {
+                miMascota.registrarJuego(juegoSecuencia.obtenerFelicidadGanada(),
+                                         juegoSecuencia.obtenerEnergiaGastada());
+                std::this_thread::sleep_for(std::chrono::milliseconds(1000));
+                std::cout << "\n  Felicidad +" << juegoSecuencia.obtenerFelicidadGanada()
+                          << "   Energia -" << juegoSecuencia.obtenerEnergiaGastada() << "\n";
+                std::cout << "Pulsa cualquier tecla para volver al menu...\n";
+                limpiarBufferTeclado();
+                _getch();
+                estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
+                necesitaRedibujar = true;
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
+        }
+        // =================================================================
+        // [NUEVO] ENFERMERÍA
+        // =================================================================
+        else if (estadoActual == EstadoApp::JUGANDO_ENFERMERIA) {
+            bool izq = teclaRecienPulsada(VK_LEFT, prevIzq);
+            bool cen = teclaRecienPulsada(VK_DOWN, prevCentro);
+            bool der = teclaRecienPulsada(VK_RIGHT, prevDer);
+            bool salir = (GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+
+            bool terminado = juegoEnfermeria.actualizar(izq, cen, der);
+
+            if (terminado) {
+                if (juegoEnfermeria.haCurado()) {
+                    miMascota.aplicarMedicina();
+                }
+                miMascota.registrarJuego(juegoEnfermeria.obtenerFelicidadGanada(),
+                                         juegoEnfermeria.obtenerEnergiaGastada());
+            }
+            dibujarJuegoEnfermeria(juegoEnfermeria, miMascota);
+
+            if (salir) {
+                limpiarBufferTeclado();
+                estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
+                necesitaRedibujar = true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            }
+            else if (terminado) {
+                if (miMascota.obtenerEstado() == EstadoMascota::MUERTO) {
+                    std::cout << "--- TU MASCOTA HA MUERTO (" << miMascota.obtenerCausaMuerte() << ") ---\n";
+                }
+                else if (juegoEnfermeria.haCurado()) {
+                    if (miMascota.estaEnferma()) {
+                        std::cout << "  Dosis aplicada. Todavia necesita " << miMascota.obtenerDosisPendientes()
+                                  << " dosis mas.\n";
+                    } else {
+                        std::cout << "  CURADA! Tu mascota vuelve a estar sana (Felicidad +"
+                                  << juegoEnfermeria.obtenerFelicidadGanada() << ")\n";
+                    }
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(800));
+                std::cout << "Pulsa cualquier tecla para volver al menu...\n";
+                limpiarBufferTeclado();
+                _getch();
+                estadoActual = EstadoApp::PANTALLA_PRINCIPAL;
+                necesitaRedibujar = true;
+            }
+
+            std::this_thread::sleep_for(std::chrono::milliseconds(15));
         }
         else if (estadoActual == EstadoApp::JUGANDO_CORRER) {
             bool saltar = false;

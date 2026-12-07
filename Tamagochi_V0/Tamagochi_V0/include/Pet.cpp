@@ -5,6 +5,7 @@ Mascota::Mascota(float pesoInicial, int energiaInicial, int felicidadInicial,
     : peso(pesoInicial), energia(energiaInicial),
     felicidad(felicidadInicial), suciedad(suciedadInicial),
     comida(comidaInicial), contadorSaltos(0),
+    venenos(0), dosisPendientes(0),
     estado(EstadoMascota::DESPIERTO), causaMuerte("") {
     actualizarEstado();
 }
@@ -33,6 +34,17 @@ void Mascota::actualizarEstado() {
     if (peso <= 1.5f) {
         estado = EstadoMascota::MUERTO;
         causaMuerte = "Peso critico";
+        return;
+    }
+
+    // [NUEVO] Enfermedad por venenos
+    if (venenos >= VENENOS_MORTAL) {
+        estado = EstadoMascota::MUERTO;
+        causaMuerte = "Intoxicacion (demasiados venenos)";
+        return;
+    }
+    if (dosisPendientes > 0) {
+        estado = EstadoMascota::ENFERMO;
         return;
     }
 
@@ -95,6 +107,12 @@ void Mascota::cambiarComida(int cantidad, bool modoDesobediente) {
     if (comida > limiteComida) comida = limiteComida;
     if (comida < 0) comida = 0;
 
+    // [NUEVO] Comida negativa = ha comido veneno (%)
+    if (cantidad < 0) {
+        registrarVeneno();
+        if (estado == EstadoMascota::MUERTO) return;
+    }
+
     // Si comió comida buena ($), sube 10 puntos de suciedad
     if (cantidad > 0) {
         suciedad += 1;
@@ -113,6 +131,48 @@ void Mascota::cambiarComida(int cantidad, bool modoDesobediente) {
     actualizarEstado();
 }
 
+// [NUEVO] Minijuegos de botones (toques y secuencia)
+void Mascota::registrarJuego(int felicidadGanada, int energiaGastada) {
+    if (estado == EstadoMascota::MUERTO) return;
+
+    felicidad += felicidadGanada;
+    if (felicidad > 100) felicidad = 100;
+    if (felicidad < 0) felicidad = 0;
+
+    energia -= energiaGastada;
+    if (energia < 0) energia = 0;
+
+    actualizarEstado();
+}
+
+// [NUEVO] Enfermedad ------------------------------------------------------
+void Mascota::registrarVeneno() {
+    if (estado == EstadoMascota::MUERTO) return;
+
+    venenos++;
+    if (venenos >= VENENOS_ENFERMEDAD_GRAVE && dosisPendientes < 2) {
+        dosisPendientes = 2;
+    }
+    else if (venenos >= VENENOS_ENFERMEDAD_LEVE && dosisPendientes < 1) {
+        dosisPendientes = 1;
+    }
+    actualizarEstado();
+}
+
+void Mascota::aplicarMedicina() {
+    if (estado == EstadoMascota::MUERTO || dosisPendientes <= 0) return;
+
+    dosisPendientes--;
+    if (dosisPendientes == 0) {
+        venenos = 0;   // curada del todo: el contador vuelve a empezar
+    }
+    actualizarEstado();
+}
+
+bool Mascota::estaEnferma() const { return dosisPendientes > 0 && estado != EstadoMascota::MUERTO; }
+int Mascota::obtenerDosisPendientes() const { return dosisPendientes; }
+int Mascota::obtenerVenenos() const { return venenos; }
+
 float Mascota::obtenerPeso() const { return peso; }
 int Mascota::obtenerEnergia() const { return energia; }
 int Mascota::obtenerFelicidad() const { return felicidad; }
@@ -127,6 +187,7 @@ const char* Mascota::obtenerNombreEstado() const {
     case EstadoMascota::DURMIENDO: return "Durmiendo";
     case EstadoMascota::FELIZ:     return "Feliz";
     case EstadoMascota::TRISTE:    return "Triste";
+    case EstadoMascota::ENFERMO:   return "Enfermo";
     case EstadoMascota::MUERTO:    return "Muerto";
     default:                       return "Desconocido";
     }
