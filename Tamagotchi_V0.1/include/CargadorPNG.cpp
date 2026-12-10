@@ -44,7 +44,7 @@ bool CargadorPNG::cargarHojaMascota(const wchar_t* rutaArchivo, HojaMascota& hoj
     bool cargado = false;
     {
         // Buscar la ruta indicada o ubicaciones habituales del proyecto
-        const wchar_t* rutas[] = { rutaArchivo, L"PET.png", L"assets\\PET.png", L"..\\PET.png" };
+        const wchar_t* rutas[] = { rutaArchivo, L"PETdog.png", L"assets\\PETdog.png", L"..\\PETdog.png" };
         Gdiplus::Bitmap* bmp = nullptr;
 
         for (int r = 0; r < 4; ++r) {
