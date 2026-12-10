@@ -1,0 +1,16 @@
+../Core/Src/mascota.c:45:9:OLED_EscanearI2C	32	static
+../Core/Src/mascota.c:57:19:OLED_Comprobar	16	static
+../Core/Src/mascota.c:62:6:Mascota_Dibujar	24	static
+../Core/Src/mascota.c:68:6:OLED_Prueba	24	static
+../Core/Src/mascota.c:82:6:Mascota_Animar	24	static
+../Core/Src/mascota.c:131:13:linea	32	static
+../Core/Src/mascota.c:136:13:ojos_normales	16	static
+../Core/Src/mascota.c:145:13:ojos_cerrados	24	static
+../Core/Src/mascota.c:151:13:ojos_felices	24	static
+../Core/Src/mascota.c:159:13:ojos_tristes	24	static
+../Core/Src/mascota.c:168:13:ojos_x	24	static
+../Core/Src/mascota.c:176:13:boca_sonrisa	24	static
+../Core/Src/mascota.c:183:13:boca_recta	24	static
+../Core/Src/mascota.c:188:13:boca_triste	24	static
+../Core/Src/mascota.c:195:13:boca_abierta	16	static
+../Core/Src/mascota.c:200:6:Mascota_DibujarCara	32	static

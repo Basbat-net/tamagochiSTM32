@@ -1,0 +1,13 @@
+../Core/Src/juego.c:49:16:limitar	3
+../Core/Src/juego.c:56:16:esta_muerto	3
+../Core/Src/juego.c:65:22:leer_boton	9
+../Core/Src/juego.c:99:13:empezar_accion	1
+../Core/Src/juego.c:105:13:dar_de_comer	2
+../Core/Src/juego.c:117:13:jugar	1
+../Core/Src/juego.c:124:13:revivir	1
+../Core/Src/juego.c:135:13:pasar_tiempo	7
+../Core/Src/juego.c:157:13:dibujar_barra	2
+../Core/Src/juego.c:170:13:escribir_centrado	2
+../Core/Src/juego.c:178:13:dibujar	9
+../Core/Src/juego.c:219:6:Juego_Iniciar	1
+../Core/Src/juego.c:227:6:Juego_Actualizar	5
