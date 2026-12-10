@@ -63,7 +63,8 @@ void VentanaPC::mostrar(const Lienzo& lienzo) {
 
     const uint8_t* buf = lienzo.obtenerBuffer();
     for (int i = 0; i < Pantalla::ANCHO * Pantalla::ALTO; ++i) {
-        pixelesBGRA[i] = rgb565aBGRA(PALETA_RGB565[buf[i] & 0x0F]);
+        uint8_t idx = buf[i];
+        pixelesBGRA[i] = rgb565aBGRA(PALETA_RGB565[idx < Pantalla::TAM_PALETA ? idx : 0]);
     }
 
     BITMAPINFO bmi = {};

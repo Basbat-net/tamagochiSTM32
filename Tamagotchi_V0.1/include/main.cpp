@@ -83,16 +83,19 @@ PoseMascota obtenerPoseInicio(const Mascota& m) {
 void dibujarPantallaInicio(Lienzo& lienzo, const Mascota& mascota, const HojaMascota& hoja) {
     Sprites::dibujarFondoMenu(lienzo, "TAMAGOTCHI V0.1");
 
+    // Mascota centrada (48x48 px) con corazones laterales
     PoseMascota pose = obtenerPoseInicio(mascota);
-    lienzo.dibujarSprite(40, 48, HojaMascota::ANCHO, HojaMascota::ALTO,
+    lienzo.dibujarSprite(40, 42, HojaMascota::ANCHO, HojaMascota::ALTO,
         hoja.obtener(pose), 2);
+    Sprites::dibujarCorazon(lienzo, 25, 60, Color::CORAZON);
+    Sprites::dibujarCorazon(lienzo, 98, 66, Color::CORAZON);
 
     char buf[32];
     std::snprintf(buf, sizeof(buf), "ESTADO: %s", mascota.obtenerNombreEstado());
-    lienzo.dibujarTexto(14, 106, buf, Color::MORADO, 1);
+    lienzo.dibujarTextoCentrado(97, buf, Color::STAT_MORADO, 1);
 
-    lienzo.dibujarTexto(14, 124, "[INTRO] STATS", Color::NEGRO, 1);
-    lienzo.dibujarTexto(14, 136, "[ESC]   SALIR", Color::GRIS_OSC, 1);
+    lienzo.dibujarTextoCentrado(116, "[INTRO] STATS", Color::NEGRO, 1);
+    lienzo.dibujarTextoCentrado(130, "[ESC] SALIR", Color::TXT_GRIS, 1);
 }
 
 void dibujarMenuEstadisticas(Lienzo& lienzo, const Mascota& mascota) {
@@ -100,41 +103,52 @@ void dibujarMenuEstadisticas(Lienzo& lienzo, const Mascota& mascota) {
     char buf[32];
 
     std::snprintf(buf, sizeof(buf), "EST: %s", mascota.obtenerNombreEstado());
-    lienzo.dibujarTexto(12, 36, buf, Color::MORADO, 1);
+    lienzo.dibujarTextoCentrado(38, buf, Color::STAT_MORADO, 1);
 
     std::snprintf(buf, sizeof(buf), "PESO: %.2f KG", mascota.obtenerPeso());
-    lienzo.dibujarTexto(12, 46, buf, Color::NEGRO, 1);
+    lienzo.dibujarTextoCentrado(49, buf, Color::NEGRO, 1);
 
-    lienzo.dibujarTexto(12, 58, "COM", Color::NEGRO, 1);
-    lienzo.dibujarBarra(34, 57, 62, 7, mascota.obtenerComida(), 100, Color::NARANJA, Color::NEGRO);
-    std::snprintf(buf, sizeof(buf), "%d", mascota.obtenerComida());
-    lienzo.dibujarTexto(100, 58, buf, Color::NEGRO, 1);
+    // Bloque de barras redondeadas y transparentes centrado (x = 15..112)
+    const int bx = 15;
+    const int barraX = 36;
+    const int barraAncho = 56;
+    const int numX = 95;
 
-    lienzo.dibujarTexto(12, 70, "FEL", Color::NEGRO, 1);
-    lienzo.dibujarBarra(34, 69, 62, 7, mascota.obtenerFelicidad(), 100, Color::VERDE, Color::NEGRO);
-    std::snprintf(buf, sizeof(buf), "%d", mascota.obtenerFelicidad());
-    lienzo.dibujarTexto(100, 70, buf, Color::NEGRO, 1);
+    // COM (naranja)
+    lienzo.dibujarTexto(bx, 62, "COM", Color::STAT_COM, 1);
+    lienzo.dibujarBarraRetro(barraX, 61, barraAncho, 8, mascota.obtenerComida(), 100, Color::STAT_COM);
+    std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerComida());
+    lienzo.dibujarTexto(numX, 62, buf, Color::STAT_COM, 1);
 
-    lienzo.dibujarTexto(12, 82, "ENE", Color::NEGRO, 1);
-    lienzo.dibujarBarra(34, 81, 62, 7, mascota.obtenerEnergia(), 100, Color::AZUL, Color::NEGRO);
-    std::snprintf(buf, sizeof(buf), "%d", mascota.obtenerEnergia());
-    lienzo.dibujarTexto(100, 82, buf, Color::NEGRO, 1);
+    // FEL (verde)
+    lienzo.dibujarTexto(bx, 73, "FEL", Color::STAT_FEL, 1);
+    lienzo.dibujarBarraRetro(barraX, 72, barraAncho, 8, mascota.obtenerFelicidad(), 100, Color::STAT_FEL);
+    std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerFelicidad());
+    lienzo.dibujarTexto(numX, 73, buf, Color::STAT_FEL, 1);
 
-    lienzo.dibujarTexto(12, 94, "SUC", Color::NEGRO, 1);
-    lienzo.dibujarBarra(34, 93, 62, 7, mascota.obtenerSuciedad(), 100, Color::MARRON, Color::NEGRO);
-    std::snprintf(buf, sizeof(buf), "%d", mascota.obtenerSuciedad());
-    lienzo.dibujarTexto(100, 94, buf, Color::NEGRO, 1);
+    // ENE (azul)
+    lienzo.dibujarTexto(bx, 84, "ENE", Color::STAT_ENE, 1);
+    lienzo.dibujarBarraRetro(barraX, 83, barraAncho, 8, mascota.obtenerEnergia(), 100, Color::STAT_ENE);
+    std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerEnergia());
+    lienzo.dibujarTexto(numX, 84, buf, Color::STAT_ENE, 1);
 
+    // SUC (marron)
+    lienzo.dibujarTexto(bx, 95, "SUC", Color::STAT_SUC, 1);
+    lienzo.dibujarBarraRetro(barraX, 94, barraAncho, 8, mascota.obtenerSuciedad(), 100, Color::STAT_SUC);
+    std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerSuciedad());
+    lienzo.dibujarTexto(numX, 95, buf, Color::STAT_SUC, 1);
+
+    // Venenos
     std::snprintf(buf, sizeof(buf), "VENENOS: %d/%d", mascota.obtenerVenenos(), Mascota::VENENOS_MORTAL);
-    lienzo.dibujarTexto(12, 108, buf, Color::ROJO, 1);
+    lienzo.dibujarTextoCentrado(108, buf, Color::STAT_ROJO, 1);
 
     if (mascota.obtenerEstado() == EstadoMascota::MUERTO) {
-        lienzo.dibujarTexto(12, 124, "MASCOTA MUERTA!", Color::ROJO, 1);
-        lienzo.dibujarTexto(12, 138, "[ESC] INICIO", Color::GRIS_OSC, 1);
+        lienzo.dibujarTextoCentrado(123, "MASCOTA MUERTA!", Color::STAT_ROJO, 1);
+        lienzo.dibujarTextoCentrado(136, "[ESC] INICIO", Color::TXT_GRIS, 1);
     }
     else {
-        lienzo.dibujarTexto(12, 126, "[INTRO] JUEGOS", Color::VERDE_OSC, 1);
-        lienzo.dibujarTexto(12, 138, "[ESC]   INICIO", Color::GRIS_OSC, 1);
+        lienzo.dibujarTextoCentrado(123, "[INTRO] JUEGOS", Color::STAT_FEL, 1);
+        lienzo.dibujarTextoCentrado(136, "[ESC] INICIO", Color::TXT_GRIS, 1);
     }
 }
 
@@ -142,32 +156,32 @@ void dibujarMenuJuegos(Lienzo& lienzo, const Mascota& mascota) {
     Sprites::dibujarFondoMenu(lienzo, "MENU JUEGOS");
 
     if (mascota.obtenerEstado() == EstadoMascota::MUERTO) {
-        lienzo.dibujarTexto(12, 50, "MASCOTA MUERTA!", Color::ROJO, 1);
-        lienzo.dibujarTexto(12, 138, "[ESC] VOLVER", Color::GRIS_OSC, 1);
+        lienzo.dibujarTextoCentrado(64, "MASCOTA MUERTA!", Color::STAT_ROJO, 1);
+        lienzo.dibujarTextoCentrado(134, "[ESC] VOLVER", Color::TXT_GRIS, 1);
         return;
     }
 
-    int y = 38;
+    int y = 42;
     if (mascota.estaEnferma()) {
-        lienzo.dibujarTexto(12, y, "ENFERMA! CURALA", Color::ROJO, 1); y += 12;
-        lienzo.dibujarTexto(12, y, "[E] ENFERMERIA", Color::ROJO, 1); y += 12;
+        lienzo.dibujarTextoCentrado(y, "ENFERMA! CURALA", Color::STAT_ROJO, 1); y += 13;
+        lienzo.dibujarTextoCentrado(y, "[E] ENFERMERIA", Color::STAT_ROJO, 1); y += 13;
     }
     else {
         if (mascota.obtenerSuciedad() >= 90) {
-            lienzo.dibujarTexto(12, y, "[X] MUY SUCIA", Color::MARRON, 1); y += 12;
+            lienzo.dibujarTextoCentrado(y, "[X] MUY SUCIA", Color::STAT_SUC, 1); y += 12;
         }
         else {
-            lienzo.dibujarTexto(12, y, "[INTRO] CORRER", Color::NEGRO, 1); y += 12;
+            lienzo.dibujarTextoCentrado(y, "[INTRO] CORRER", Color::NEGRO, 1); y += 12;
         }
-        lienzo.dibujarTexto(12, y, "[T] TOQUES", Color::NEGRO, 1); y += 12;
-        lienzo.dibujarTexto(12, y, "[M] MEMORIA", Color::NEGRO, 1); y += 12;
-        lienzo.dibujarTexto(12, y, "[P] PELOTA", Color::NEGRO, 1); y += 12;
+        lienzo.dibujarTextoCentrado(y, "[T] TOQUES", Color::NEGRO, 1); y += 12;
+        lienzo.dibujarTextoCentrado(y, "[M] MEMORIA", Color::NEGRO, 1); y += 12;
+        lienzo.dibujarTextoCentrado(y, "[P] PELOTA", Color::NEGRO, 1); y += 12;
     }
 
-    lienzo.dibujarTexto(12, y, "[C] COCINA", Color::VERDE_OSC, 1); y += 12;
-    lienzo.dibujarTexto(12, y, "[D] DUCHA", Color::AZUL, 1);
+    lienzo.dibujarTextoCentrado(y, "[C] COCINA", Color::STAT_FEL, 1); y += 12;
+    lienzo.dibujarTextoCentrado(y, "[D] DUCHA", Color::STAT_ENE, 1);
 
-    lienzo.dibujarTexto(12, 138, "[ESC] VOLVER", Color::GRIS_OSC, 1);
+    lienzo.dibujarTextoCentrado(134, "[ESC] VOLVER", Color::TXT_GRIS, 1);
 }
 
 // =====================================================================
@@ -521,10 +535,10 @@ void dibujarJuegoPelota(Lienzo& lienzo, const JuegoPelota& juego,
 int main() {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
 
-    VentanaPC ventana("Tamagotchi V0.1 - ST7735 (128x160)");
-    Lienzo lienzo;
+    static VentanaPC ventana("Tamagotchi V0.1 - ST7735 (128x160)");
+    static Lienzo lienzo;
+    static HojaMascota hojaMascota;
 
-    HojaMascota hojaMascota;
     if (!CargadorPNG::cargarHojaMascota(L"PET.png", hojaMascota)) {
         MessageBoxA(nullptr, "No se encontro PET.png junto al proyecto (.vcxproj).", "Aviso", MB_ICONWARNING);
     }
