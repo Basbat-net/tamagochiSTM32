@@ -539,8 +539,8 @@ int main() {
     static Lienzo lienzo;
     static HojaMascota hojaMascota;
 
-    if (!CargadorPNG::cargarHojaMascota(L"PETdog.png", hojaMascota)) {
-        MessageBoxA(nullptr, "No se encontro PETdog.png junto al proyecto (.vcxproj).", "Aviso", MB_ICONWARNING);
+    if (!CargadorPNG::cargarHojaMascota(L"PETpanda.png", hojaMascota)) {
+        MessageBoxA(nullptr, "No se encontro PETpanda.png junto al proyecto (.vcxproj).", "Aviso", MB_ICONWARNING);
     }
 
     Mascota miMascota(6.5f, 100, 50, 40, 50);
