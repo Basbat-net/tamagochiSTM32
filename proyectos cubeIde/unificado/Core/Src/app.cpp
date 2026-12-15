@@ -7,7 +7,7 @@
 #include "imu.hpp"   // (pend) paso 8
 #include "pantalla.hpp"   // (pend) paso 6 de la pantalla
 // #include <cmath>   // solo lo usa consoleOut (comentado)
-
+// esto es una prueba
 
 
 // NO TOCAR INICIO
