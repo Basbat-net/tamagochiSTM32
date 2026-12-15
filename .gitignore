@@ -40,10 +40,9 @@ RemoteSystemsTempFiles/
 # --- Vendor code (ST HAL/CMSIS/USB, FreeRTOS): NEVER commit it ---
 # The CMake build downloads it into .deps/. CubeIDE users get it with "Generate Code" (+ tools/fetch_freertos.*)
 .deps/
-firmware/*/Drivers/
-firmware/*/Middlewares/
-firmware/oled/*/Drivers/
-firmware/oled/*/Middlewares/
+# (any folder depth, so renaming the project folders cannot break it)
+**/Drivers/
+**/Middlewares/
 CMakeUserPresets.json
 
 # --- AI assistant and planning files ---
