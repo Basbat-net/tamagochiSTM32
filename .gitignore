@@ -1,27 +1,79 @@
-# --- Visual Studio ---
+# ============================================================
+# STM32 Tamagotchi: only commit what the team needs to build
+# ============================================================
+
+# --- STM32CubeIDE / Eclipse build output (regenerated on every build) ---
+Debug/
+Release/
+[Bb]uild/
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.list
+*.map
+*.bin
+*.hex
+*.srec
+*.a
+*.lst
+objects.list
+objects.mk
+sources.mk
+subdir.mk
+makefile
+
+# --- Eclipse workspace and IDE caches (per-machine, never shared) ---
+.metadata/
+.recommenders/
+*.log
+*.lock
+RemoteSystemsTempFiles/
+.externalToolBuilders/
+
+# --- Debugger / flasher leftovers ---
+*.jdebug.user
+*.cfg.bak
+*.rtt
+
+# --- Vendor libraries of the unified project: recreated locally ---
+# See "unificación hardware/smt32Tam/README.md" (CubeIDE Generate Code + tools/fetch_freertos.*)
+**/smt32Tam/Drivers/
+**/smt32Tam/Middlewares/
+
+# --- AI assistant and planning files ---
+plan.md
+PLAN.md
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.claude/
+.codex/
+.cursor/
+.copilot/
+.aider*
+
+# --- Visual Studio (the Tamagotchi_V0 PC prototype) ---
 .vs/
-[Dd]ebug/
-[Rr]elease/
 x64/
 x86/
 *.user
 *.suo
 *.db
 *.ipch
-
-# --- Git ignore general pero con excepciones ---
-# Primero ignoramos todos los ejecutables y archivos de compilación
 *.exe
 *.pdb
 *.obj
-*.o
 
-# --- EXCEPCIONES PARA EL PROYECTO ---
-# Queremos que las DLLs de SFML que están en la raíz SÍ se suban
-!openal32.dll
-!sfml-*.dll
-!*.vcxproj
-
-# Queremos que el archivo de solución (.slnx o .sln) SÍ se suba
-!*.slnx
-!*.sln
+# --- Editors and OS junk ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+Desktop.ini
