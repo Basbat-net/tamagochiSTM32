@@ -11,18 +11,41 @@ Tamagochi controlado por una STM32F411 con diversos juegos y funcionalidades
 | `pc/Tamagotchi_V0/`   | Parte de Javi: Los juegos como tal en el pc (en vs, no están pasados a cubeide todavía)    |
 | `cmake/`, `CMakeLists.txt`, `CMakePresets.json` | El build para no tener que subir todas las dependencias          |
 
-## Configuración en nuevo ordenador (WIP)
-Para cuando vayais a trabajar con uno de los proyectos, primero de todo la lista de dependencias debe estar actualizada (es la lista de dependencies.md). En primera configuración usad la que está pero a medida que tengais que meter más cosas id actualizando el .md por si yo o alguno de los 3 tenemos que movernos de pc para que no se rompa nada.
+## Configuración en nuevo ordenador 
+Antes de trabajar con uno de los proyectos, la lista de dependencias debe estar actualizada (está en `DEPENDENCIES.md`, dentro de cada proyecto). En la primera configuración usad la que hay, pero a medida que metáis más cosas id actualizando el `.md`, por si alguno de los 3 tiene que moverse de PC y que no se rompa nada.
 
-Para configurar el proyecto, corred estos 3 comandos:
+### Pasos
 
-winget install Kitware.CMake
-winget install Git.Git
+1. Instalad CMake y Git (si ya clonasteis el repo con git, ya tenéis Git y solo hace falta CMake):
 
-Cerrad el terminal (el path se actualiza al iniciar una ventana).
+   ```powershell
+   winget install Kitware.CMake
+   winget install Git.Git
+   ```
 
-Os vais a la carpeta dentro de /proyectos cubeide que toque (por ejemplo /proyectos cubeide/unificados) y corréis esta línea:
+2. Cerrad el terminal y abrid uno nuevo (el PATH solo se actualiza al abrir una ventana nueva).
 
-cmake -DBUILD=ON -P setup.cmake
+3. Id a la carpeta del proyecto que toque dentro de `proyectos cubeIde` (por ejemplo `unificado`) y ejecutad:
 
-El comando os va a decir una línea de "CubeIDE workspace created at:" y os va a apuntar a una ubicación en el ordenador. Para trabajar con el proyecto abrid esa ubicación y no la del github (importante). Hay una referencia, así que lo que cambieis en esa carpeta se va a reflejar en el github sin que se llene de dependencias y demás.
+   ```powershell
+   cd "proyectos cubeIde/unificado"
+   cmake -DBUILD=ON -P setup.cmake
+   ```
+
+   Proyectos disponibles: `unificado`, `tft_nico` y `oled/TAMAGOCHI`.
+
+4. Al terminar, el comando imprime una línea como esta, con la ruta del workspace de CubeIDE en vuestro ordenador:
+
+   ```
+   Done. In STM32CubeIDE use the workspace C:/Users/<usuario>/cubeide_workspace_tamagotchi (File > Switch Workspace); <proyecto> is in it.
+   ```
+
+   Abrid CubeIDE con **ese workspace** (`File > Switch Workspace`). El proyecto ya está importado dentro.
+
+### Importante
+
+- No hay copia ni symlink: CubeIDE trabaja directamente sobre la carpeta del repo, así que lo que cambiéis en CubeIDE se refleja en git. `Drivers/`, `Middlewares/` y `Debug/` los descarga o genera el script y están en `.gitignore`, así que no llenan el repo.
+- El workspace está fuera del repo (por defecto en `~/cubeide_workspace_tamagotchi`). Podéis cambiarlo con `-DWORKSPACE=<carpeta>` antes de `-P`.
+- Si ejecutáis el comando otra vez, no pasa nada: detecta que el proyecto ya está en el workspace.
+- Cerrad la ventana de CubeIDE antes de ejecutar el script; si el workspace está abierto, el script falla.
+- Si CubeIDE no está en `C:\ST`, añadid `-DCUBEIDE=<ruta a stm32cubeide.exe>` antes de `-P`.
