@@ -1,0 +1,41 @@
+#pragma once
+#include <cstdint>
+
+struct Entidad {
+    float x, y;
+    uint8_t ancho, alto;
+};
+
+class JuegoCorrer {
+public:
+    static constexpr uint8_t ANCHO_PANTALLA = 128;
+    static constexpr uint8_t ALTO_PANTALLA = 64;
+    static constexpr uint8_t SUELO_Y = 54;
+
+private:
+    static constexpr float GRAVEDAD = 1.1f;
+    static constexpr float FUERZA_SALTO = -9.5f;
+
+    Entidad mascota;
+    float velYMascota;
+    bool estaSaltando;
+
+    Entidad obstaculo;
+    float velocidad;
+
+    uint32_t puntuacion;
+    bool finJuego;
+
+    bool comprobarColision() const;
+
+public:
+    JuegoCorrer();
+
+    void reiniciar();
+    bool actualizar(bool saltoPulsado); // Devuelve true si se ejecutó un salto
+
+    bool esFinJuego() const;
+    uint32_t obtenerPuntuacion() const;
+    Entidad obtenerMascota() const;
+    Entidad obtenerObstaculo() const;
+};
