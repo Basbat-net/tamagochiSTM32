@@ -3,7 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <stdio.h>
-#include "buttons.hpp"
+#include "botones.hpp"
 #include "imu.hpp"   // (pend) paso 8
 #include "pantalla.hpp"   // (pend) paso 6 de la pantalla
 // #include <cmath>   // solo lo usa consoleOut (comentado)

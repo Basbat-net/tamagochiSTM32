@@ -2,7 +2,7 @@
 #define IMU_HPP
 
 #include <stdint.h>
-#include "foundation/status.hpp"
+#include "common/estado.hpp"
 
 // (pend) paso 1 del IMU: todo este fichero. Logica pura, sin HAL ni FreeRTOS.
 
@@ -131,7 +131,7 @@ status_t imuLecturaDmaEsperar();
 // STATUS_ERROR si el sensor sigue agarrando SDA (hace falta quitarle la alimentacion).
 status_t imuRecuperarBus();
 
-// Solo para las interrupciones (las llama hal_callbacks.cpp)
+// Solo para las interrupciones (las llama callbacks_hal.cpp)
 void imuLecturaCompletaDesdeISR();
 void imuErrorBusDesdeISR();
 
@@ -158,7 +158,7 @@ uint32_t imuMuestreoTicks();
 // Instante del ultimo aviso del timer, en ciclos del reloj del nucleo (DWT->CYCCNT, a 96 MHz). Solo importan las diferencias.
 uint32_t imuMarcaTiempoCiclos();
 
-// Solo para la interrupcion (la llama hal_callbacks.cpp)
+// Solo para la interrupcion (la llama callbacks_hal.cpp)
 void imuMuestreoDesdeISR();
 
 // ---- API publica de la IMU ----

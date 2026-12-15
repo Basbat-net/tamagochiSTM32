@@ -1,5 +1,5 @@
-#ifndef SHARED_HPP
-#define SHARED_HPP
+#ifndef COMMON_COMPARTIDO_HPP
+#define COMMON_COMPARTIDO_HPP
 
 #include <stddef.h>
 #include <stdint.h>
@@ -128,4 +128,4 @@ ejecucionFunciones crearEjecucionFunciones(void (*fn)(A...), Compartido<A> &... 
     return ejecucion;
     }
 
-#endif /* SHARED_HPP */
+#endif /* COMMON_COMPARTIDO_HPP */

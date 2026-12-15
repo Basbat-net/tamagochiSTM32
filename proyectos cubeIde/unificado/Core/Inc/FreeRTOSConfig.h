@@ -3,12 +3,12 @@
  * @brief FreeRTOS V10.3.1 configuration for the STM32F411 (Cortex-M4F, ARM_CM4F port).
  *
  * Native FreeRTOS API (no CMSIS-RTOS wrapper). Both static and dynamic
- * allocation are enabled (heap_4). Priority numbers live in foundation/priorities.h.
+ * allocation are enabled (heap_4). Priority numbers live in rtos/prioridades.h.
  */
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
 
-#include "foundation/priorities.h"
+#include "rtos/prioridades.h"
 
 #if defined(__ICCARM__) || defined(__CC_ARM) || defined(__GNUC__)
   #include <stdint.h>
@@ -52,8 +52,8 @@
 /* ---- Hooks and diagnostics ----------------------------------------------- */
 #define configUSE_IDLE_HOOK                      0
 #define configUSE_TICK_HOOK                      0
-#define configUSE_MALLOC_FAILED_HOOK             1   /* vApplicationMallocFailedHook in rtos_hooks.c */
-#define configCHECK_FOR_STACK_OVERFLOW           2   /* vApplicationStackOverflowHook in rtos_hooks.c */
+#define configUSE_MALLOC_FAILED_HOOK             1   /* vApplicationMallocFailedHook in ganchos_rtos.c */
+#define configCHECK_FOR_STACK_OVERFLOW           2   /* vApplicationStackOverflowHook in ganchos_rtos.c */
 
 /* Stop on a failed assertion (interrupts off, spin). Attach a debugger to see where. */
 #define configASSERT( x )  if( ( x ) == 0 ) { taskDISABLE_INTERRUPTS(); for( ;; ); }

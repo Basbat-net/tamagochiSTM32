@@ -14,8 +14,8 @@
 #include "main.h"
 #include "FreeRTOS.h"
 #include "task.h"
-#include "foundation/priorities.h"
-#include "buttons.hpp"
+#include "rtos/prioridades.h"
+#include "botones.hpp"
 
 namespace
     {

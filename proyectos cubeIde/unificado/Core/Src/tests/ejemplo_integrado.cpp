@@ -38,9 +38,9 @@
 #include "task.h"
 #include <stdio.h>
 #include <math.h>
-#include "foundation/priorities.h"
-#include "foundation/shared.hpp"
-#include "buttons.hpp"
+#include "rtos/prioridades.h"
+#include "common/compartido.hpp"
+#include "botones.hpp"
 #include "imu.hpp"
 #include "pantalla.hpp"
 #include "grafico.hpp"

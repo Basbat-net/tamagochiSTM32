@@ -33,7 +33,7 @@ Board: STM32F411E-DISCO (MCU STM32F411VETx, Cortex-M4F, 96 MHz). Firmware packag
 HAL modules (read from `Core/Inc/stm32f4xx_hal_conf.h`): I2C, SPI, TIM, UART, GPIO, EXTI, DMA, RCC, FLASH, PWR, CORTEX.
 
 ## What the code actually uses
-- **FreeRTOS** (tasks, queues): `app.cpp`, `pantalla.cpp`, `buttons.cpp`, `imu.cpp`. Our config is `Core/Inc/FreeRTOSConfig.h` (committed, do not edit it in `Middlewares/`).
+- **FreeRTOS** (tasks, queues): `app.cpp`, `pantalla.cpp`, `botones.cpp`, `imu.cpp`. Our config is `Core/Inc/FreeRTOSConfig.h` (committed, do not edit it in `Middlewares/`).
 - **SPI + DMA**: TFT screen (`pantalla.cpp`). **I2C**: IMU (`imu.cpp`). **GPIO/EXTI**: buttons. **TIM**: HAL timebase while FreeRTOS owns SysTick (`stm32f4xx_hal_timebase_tim.c`).
 - UART is enabled in `hal_conf` but no code calls it (console output goes through SWV/ITM).
 - No USB. No CubeMX-generated `main.c`: `main()` lives in `Core/Src/app.cpp`.

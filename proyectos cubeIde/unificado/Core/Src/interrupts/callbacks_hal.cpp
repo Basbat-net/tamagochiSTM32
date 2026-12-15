@@ -1,5 +1,5 @@
 #include "main.h"
-#include "buttons.hpp"   // (pend) paso 4
+#include "botones.hpp"   // (pend) paso 4
 #include "imu.hpp"       // (pend) paso 5
 #include "pantalla.hpp"  // (pend) paso 5 de la pantalla
 

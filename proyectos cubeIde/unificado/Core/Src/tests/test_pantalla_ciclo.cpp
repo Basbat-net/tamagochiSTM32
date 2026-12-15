@@ -50,7 +50,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <stdio.h>
-#include "foundation/priorities.h"
+#include "rtos/prioridades.h"
 #include "pantalla.hpp"
 #include "grafico.hpp"
 #include "animacion.hpp"

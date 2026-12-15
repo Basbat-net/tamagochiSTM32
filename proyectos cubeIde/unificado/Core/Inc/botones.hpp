@@ -3,8 +3,8 @@
 
 #include <stdint.h>
 #include <initializer_list>
-#include "foundation/shared.hpp"
-#include "foundation/status.hpp"
+#include "common/compartido.hpp"
+#include "common/estado.hpp"
 
 // ---- Configuration ----
 // Sampling is done once per millisecond, so 1 tick = 1 ms.
@@ -67,7 +67,7 @@ status_t botonesIniciar();
 void botonesEventoDesdeISR(Boton boton, EventoBoton evento);
 
 // (pend) paso 4: las dos funciones siguientes
-// Para los handlers de interrupcion (se llaman desde hal_callbacks.cpp):
+// Para los handlers de interrupcion (se llaman desde callbacks_hal.cpp):
 // Cada milisegundo mientras el temporizador de muestreo (TIM10) esta en marcha
 void botonesMuestrearDesdeISR();
 // Cuando salta la interrupcion externa (EXTI) de un pin de boton: arranca el muestreo

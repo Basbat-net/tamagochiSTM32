@@ -1,5 +1,5 @@
 /**
- * @file priorities.h
+ * @file prioridades.h
  * @brief Single place for every interrupt priority and task priority.
  *
  * Plain C macros so it can be included from C and C++.
@@ -18,8 +18,8 @@
  * Values below are a DRAFT from plan.md, to be revised when each module is
  * written.
  */
-#ifndef FOUNDATION_PRIORITIES_H
-#define FOUNDATION_PRIORITIES_H
+#ifndef RTOS_PRIORIDADES_H
+#define RTOS_PRIORIDADES_H
 
 /* ---- Interrupt priorities ------------------------------------------------ */
 #define IRQ_PRIO_TICK           0   /* HAL timebase (TIM11). Only calls HAL_IncTick, never FreeRTOS */
@@ -42,4 +42,4 @@
 #define TASK_PRIO_COMMS_RX      6   /* DMA ring buffer must be drained in time */
 /* 7 is free. The FreeRTOS timer service task runs at 2 (configTIMER_TASK_PRIORITY). */
 
-#endif /* FOUNDATION_PRIORITIES_H */
+#endif /* RTOS_PRIORIDADES_H */

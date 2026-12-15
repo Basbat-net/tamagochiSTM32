@@ -32,7 +32,7 @@
 #include "task.h"
 #include <stdio.h>
 #include <math.h>
-#include "foundation/priorities.h"
+#include "rtos/prioridades.h"
 #include "imu.hpp"
 
 namespace

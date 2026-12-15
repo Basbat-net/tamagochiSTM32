@@ -20,7 +20,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include <stdio.h>
-#include "foundation/priorities.h"
+#include "rtos/prioridades.h"
 #include "imu.hpp"
 
 extern "C" I2C_HandleTypeDef hi2cImu;   // definido en imu.cpp

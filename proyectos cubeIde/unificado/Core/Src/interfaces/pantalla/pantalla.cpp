@@ -6,7 +6,7 @@
 #include "main.h"
 #include "task.h"
 #include "semphr.h"
-#include "foundation/priorities.h"
+#include "rtos/prioridades.h"
 #include <stdio.h>
 
 // Al igual que con la configuración del IMU, escribo una secuencia de inicio en una array de bytes para que sea mas facil de leer,
@@ -758,7 +758,7 @@ static status_t enviarRectanguloDma(const Frame *frame, const RegionPantalla &re
     return estado;
     }
 
-// Las llamadas que vienen de las interrupciones (las dispara port/hal_callbacks.cpp)
+// Las llamadas que vienen de las interrupciones (las dispara interrupts/callbacks_hal.cpp)
 void pantallaEnvioCompletoDesdeISR()
     {
     resultadoEnvio = STATUS_OK;

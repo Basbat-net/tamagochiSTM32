@@ -1,9 +1,9 @@
-#include "buttons.hpp"
+#include "botones.hpp"
 #include "main.h"   // (pend) paso 4: para HAL (GPIO, TIM, NVIC)
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
-#include "foundation/priorities.h"
+#include "rtos/prioridades.h"
 
 
 // El debouncer utiliza un truco que he visto en proyectos pasados en los que haces un bitshift
@@ -125,7 +125,7 @@ static bool indiceDeEvento(EventoBoton evento, uint8_t &indice)
 	}
 
 // Esta funcion es la que hay que llamar para que la interaccion con los botones ocurra, se combina con crearEjecucionFunciones(),
-// se explica en el .hpp Core/Inc/foundation/shared.hpp
+// se explica en el .hpp Core/Inc/common/compartido.hpp
 status_t escribirBoton(EventoBoton evento, Boton boton, std::initializer_list<ejecucionFunciones> ejecuciones)
     {
 

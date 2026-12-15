@@ -219,8 +219,8 @@ void DetectorPasos::actualizar(const MuestraFisicaImu &muestra, uint32_t tiempoM
 #include "FreeRTOS.h"
 #include "task.h"
 #include "semphr.h"                  // (pend) paso 5
-#include "foundation/shared.hpp"      // (pend) paso 7: Compartido<T>
-#include "foundation/priorities.h"  // (pend) paso 5
+#include "common/compartido.hpp"      // (pend) paso 7: Compartido<T>
+#include "rtos/prioridades.h"  // (pend) paso 5
 #include <stdio.h>
 
 // Son los ajustes para que funcione el i2c, hay que comprobarlos contra el cableado real y la placa.
@@ -601,7 +601,7 @@ status_t imuLecturaDmaEsperar()
     return STATUS_OK;
     }
 
-// Las llamadas que vienen de las interrupciones (las dispara hal_callbacks.cpp)
+// Las llamadas que vienen de las interrupciones (las dispara callbacks_hal.cpp)
 void imuLecturaCompletaDesdeISR()
     {
     resultadoDma = STATUS_OK;
@@ -716,7 +716,7 @@ uint32_t imuMarcaTiempoCiclos()
     return marcaTiempoCiclos;
     }
 
-// Cada 20 ms, desde la interrupcion del timer (la llama hal_callbacks.cpp)
+// Cada 20 ms, desde la interrupcion del timer (la llama callbacks_hal.cpp)
 void imuMuestreoDesdeISR()
     {
     marcaTiempoCiclos = DWT->CYCCNT;   // lo primero: el instante real del tick, aunque la tarea tarde en despertar

@@ -1,12 +1,12 @@
 /**
- * @file status.hpp
+ * @file estado.hpp
  * @brief Common return code for every hardware-layer API call.
  *
  * Rule: no API call blocks forever and every failure is reported with one of
  * these values, never silently ignored.
  */
-#ifndef FOUNDATION_STATUS_HPP
-#define FOUNDATION_STATUS_HPP
+#ifndef COMMON_ESTADO_HPP
+#define COMMON_ESTADO_HPP
 
 #include <stdint.h>
 
@@ -23,4 +23,4 @@ enum status_t : int8_t
     STATUS_NO_DEVICE        // device did not answer
     };
 
-#endif /* FOUNDATION_STATUS_HPP */
+#endif /* COMMON_ESTADO_HPP */

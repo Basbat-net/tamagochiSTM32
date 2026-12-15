@@ -219,7 +219,7 @@ void TIM1_BRK_TIM9_IRQHandler(void)
   HAL_TIM_IRQHandler(&htim9);
 }
 
-// (pend) paso 5: las tres interrupciones del I2C de la IMU. Solo pasan el aviso a HAL, que llama a los callbacks de hal_callbacks.cpp
+// (pend) paso 5: las tres interrupciones del I2C de la IMU. Solo pasan el aviso a HAL, que llama a los callbacks de callbacks_hal.cpp
 void I2C3_EV_IRQHandler(void)
 {
   HAL_I2C_EV_IRQHandler(&hi2cImu);

@@ -2,7 +2,7 @@
 #define PANTALLA_HPP
 
 #include <stdint.h>
-#include "foundation/status.hpp"
+#include "common/estado.hpp"
 
 // (pend) paso 1 de la pantalla: todo este fichero. Logica pura, sin HAL ni FreeRTOS.
 // (pend) paso 8 (API final): resumen de como se usa la pantalla desde la app
@@ -247,7 +247,7 @@ constexpr uint32_t PANTALLA_COSTE_REGION_NUEVA = 64;
 // Devuelve cuantos son (0 si son iguales). Los rectangulos no comparten filas
 uint8_t pantallaCompararFrames(const Frame &anterior, const Frame &nuevo, RegionPantalla (&regiones)[PANTALLA_MAX_REGIONES]);
 
-// ---- Solo para las interrupciones (las llama port/hal_callbacks.cpp) ----
+// ---- Solo para las interrupciones (las llama interrupts/callbacks_hal.cpp) ----
 // (pend) paso 5: estas dos. El DMA ha acabado de mandar el frame (bien o con error)
 void pantallaEnvioCompletoDesdeISR();
 void pantallaErrorEnvioDesdeISR();
