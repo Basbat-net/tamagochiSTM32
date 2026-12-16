@@ -1,15 +1,13 @@
+// Arranque del programa: aqui solo se inician el reloj y los sistemas.
+// El codigo propio NO va aqui: va en setup() y loop(), en Core/Src/app/juego.cpp
 #include "main.h"
 #include "gpio.h"
-#include "usuario.hpp"
 #include "FreeRTOS.h"
 #include "task.h"
-#include <stdio.h>
+#include "usuario.hpp"
 #include "botones.hpp"
-#include "imu.hpp"   // (pend) paso 8
-#include "pantalla.hpp"   // (pend) paso 6 de la pantalla
-// #include <cmath>   // solo lo usa consoleOut (comentado)
-// esto es una prueba
-
+#include "imu.hpp"
+#include "pantalla.hpp"
 
 // NO TOCAR INICIO
 // Hace falta para que el print funcione
@@ -20,7 +18,7 @@ extern "C" int __io_putchar(int ch)
     }
 // NO TOCAR FINAL
 
-// Configs de los relojes (no se lo miro luego)
+// Configs de los relojes 
 void SystemClock_Config(void)
     {
     // COSAS NO TOCAR INICIO
@@ -66,51 +64,27 @@ void Error_Handler(void)
         }
     }
 
-/*
-void consoleOut(const char *text, bool timestamp = false, float value = NAN,
-int decimals = 6)
-	{
-	if (text != NULL)
-		{
-		if (timestamp)
-			{
-			printf("[%lu ms] ",HAL_GetTick());
-			}
-			printf("%s",text);
-		if (!std::isnan(value))
-			{
-			printf(": %.*f", decimals, value);
-			}
-			printf("\n");
-		}
-	}
-*/
-
-
-
 int main()
     {
-
-	// El setup()
-
     // COSAS NO TOCAR INICIO
     HAL_Init(); // Init hal
     SystemClock_Config(); // Init reloj
     MX_GPIO_Init(); // Init gpio
     // COSAS NO TOCAR FINAL
 
+    // Botones
     if (botonesIniciar() != STATUS_OK)
         {
         Error_Handler();
         }
 
-    // (pend) paso 8: crea la tarea de la IMU. No toca el sensor todavia ni empieza a muestrear (eso es imuArrancar)
+    // IMU: solo se prepara, no mide hasta que se llama a imuArrancar()
     if (imuIniciar() != STATUS_OK)
         {
         Error_Handler();
         }
 
-    // (pend) paso 6 de la pantalla: crea las colas de frames y la tarea de la pantalla. La tarea inicia el SPI y la pantalla sola
+    // Pantalla
     if (pantallaIniciar() != STATUS_OK)
         {
         Error_Handler();
@@ -118,11 +92,10 @@ int main()
 
     usuarioIniciar();   // la tarea que llama a setup() y loop()
 
-    vTaskStartScheduler();   // De momento sin tareas: solo corre la idle
+    vTaskStartScheduler();
 
     while (1)
         {
+    	// el codigo va aquí
         }
-
-
     }

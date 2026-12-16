@@ -1,5 +1,5 @@
 // 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_PANTALLA 1
+#define ACTIVAR_EJEMPLO_PANTALLA 0
 
 // (pend) EJEMPLO DE LA PANTALLA: siete demos, se pasa a la siguiente con el boton azul
 //
@@ -232,8 +232,7 @@ namespace
         {
         grafico::dibujarFondo(frame, PRADERA);
         grafico::dibujarSprite(frame, PERRO[POSE_DEFAULT], 48, 80);
-        // El fondo ha tapado el titulo: se vuelve a poner, con un recuadro blanco para que se lea
-        grafico::rectanguloRelleno(frame, 2, 2, 58, 12, Color::Blanco);
+        // El fondo ha tapado el titulo: se vuelve a escribir. texto() solo pinta las letras, lo demas queda transparente
         grafico::texto(frame, "7/7 Fondo", 4, 4, TEXTO);
         }
 
