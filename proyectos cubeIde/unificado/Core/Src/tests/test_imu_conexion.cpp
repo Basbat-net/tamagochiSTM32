@@ -1,3 +1,6 @@
+// 1 = test activado, 0 = desactivado. Solo uno de los que dibujan en la pantalla puede estar a 1
+#define ACTIVAR_TEST_IMU_CONEXION 0
+
 // TEST DE HARDWARE: conexion con el IMU (MPU6050 por I2C3)
 //
 // No hay que tocar app.cpp: el fichero se registra solo (ver RegistroTest al final).
@@ -12,7 +15,6 @@
 //
 // Tambien saca los datos por printf (ITM/SWV): quienSoy, errores y una muestra cada 500 ms.
 // Para desactivarlo, poner ACTIVAR_TEST_IMU_CONEXION a 0.
-#define ACTIVAR_TEST_IMU_CONEXION 0
 
 #if ACTIVAR_TEST_IMU_CONEXION
 

@@ -1,3 +1,6 @@
+// 1 = test activado, 0 = desactivado. Solo uno de los que dibujan en la pantalla puede estar a 1
+#define ACTIVAR_TEST_PANTALLA_CICLO 0
+
 // DEMO FINAL DE LA PANTALLA (paso 8): como se usa la pantalla desde una app, aplicando lo que aprendimos en las pruebas
 //
 // Es la mitad de la app del ciclo: pide un frame, dibuja la imagen ENTERA y lo presenta, una y otra vez. La otra mitad (compararlo con lo
@@ -8,7 +11,6 @@
 //
 // Que se ve: un fondo blanco, una bola gris que va y viene (acelera, frena, para y vuelve) con un rastro detras, un titulo y los fps.
 // Por la consola (SWV) sale una linea por segundo con los fps de la app, lo que ha mandado la pantalla y el tiempo de dibujo.
-#define ACTIVAR_TEST_PANTALLA_CICLO 1
 
 // (pend) LO QUE HE APRENDIDO CON LAS PRUEBAS EN LA PLACA (2026-12-15) y como se aplica aqui. Mas detalle en pantalla.hpp (REGLAS PARA ANIMAR)
 //  - Con -O2 todo va MUCHISIMO mas rapido que con -O0 (dibujar: 13 ms -> 2,1 ms por frame). Ponerlo a nivel de proyecto, no de un fichero.

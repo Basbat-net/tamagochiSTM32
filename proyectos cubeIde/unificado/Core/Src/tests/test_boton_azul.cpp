@@ -1,3 +1,6 @@
+// 1 = test activado, 0 = desactivado. Solo uno de los que dibujan en la pantalla puede estar a 1
+#define ACTIVAR_TEST_BOTON_AZUL 0   // (pend) paso 4: puesto a 0 porque reconfigura PA0 y rompe el EXTI
+
 // TEST DE HARDWARE: boton azul (PA0) -> parpadeo del led verde (LD4, PD12)
 //
 //   Pulsacion corta : al soltar, el led parpadea LENTO,  ITERACIONES_CORTA veces
@@ -7,7 +10,6 @@
 // Una iteracion = led encendido medio periodo + apagado medio periodo.
 // No hay que tocar app.cpp: el fichero se registra solo (ver RegistroTest al final).
 // Para desactivarlo, poner ACTIVAR_TEST_BOTON_AZUL a 0.
-#define ACTIVAR_TEST_BOTON_AZUL 0   // (pend) paso 4: puesto a 0 porque reconfigura PA0 y rompe el EXTI
 
 #if ACTIVAR_TEST_BOTON_AZUL
 

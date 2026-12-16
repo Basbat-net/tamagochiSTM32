@@ -1,3 +1,6 @@
+// 1 = test activado, 0 = desactivado. Solo uno de los que dibujan en la pantalla puede estar a 1
+#define ACTIVAR_TEST_IMU_ORIENTACION 0
+
 // TEST DE HARDWARE: orientacion (cabeceo y alabeo) y pasos del IMU
 //
 // No hay que tocar app.cpp: el fichero se registra solo (ver RegistroTest al final).
@@ -19,7 +22,6 @@
 //   3. Girar rapido y volver: el filtro no debe quedarse desviado
 //   4. Agitar sin andar: mira si cuenta pasos de mas
 //   5. Andar N pasos (con la placa en la mano o el bolsillo): comparar con "PASOS"
-#define ACTIVAR_TEST_IMU_ORIENTACION 0
 
 // 1 = ademas imprime una linea CSV por muestra (a 50 Hz) para afinar los umbrales del detector de pasos.
 // Es mucha salida: con el SWV a veces pierde lineas. Dejar a 0 salvo para afinar.
