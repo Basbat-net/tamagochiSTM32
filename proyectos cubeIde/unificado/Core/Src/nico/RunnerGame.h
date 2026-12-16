@@ -35,7 +35,7 @@ public:
     JuegoCorrer();
 
     void reiniciar();
-    bool actualizar(bool saltoPulsado); // Devuelve true si se ejecutó un salto
+    bool actualizar(bool saltoPulsado, uint32_t dtMs); // Devuelve true si se ejecutó un salto [UNIFICADO] dtMs = tiempo pasado
 
     bool esFinJuego() const;
     uint32_t obtenerPuntuacion() const;

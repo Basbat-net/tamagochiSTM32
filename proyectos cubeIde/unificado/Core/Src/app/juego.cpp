@@ -22,8 +22,42 @@ Compartido<float> inclinacionY(0.0f);       // grados, positivo hacia arriba
 Compartido<uint32_t> pasos(0);              // pasos contados
 
 // ---- Que hace cada boton ----
-// El Tamagotchi apunta sus propios botones al arrancar (Core/Src/nico/puente_botones.cpp):
-//   A (azul) = CENTRO, B (PE7) = IZQUIERDO, C (PE8) = DERECHO
+// El Tamagotchi tiene 3 botones: A (azul, PA0) = CENTRO, B (PE7) = IZQUIERDO, C (PE8) = DERECHO.
+// Cada evento escribe en estas variables y el Tamagotchi las lee una vez por fotograma (Core/Src/nico/Botones.cpp).
+Compartido<bool> izqPulsado(false);         // apretado ahora mismo
+Compartido<bool> centroPulsado(false);
+Compartido<bool> derPulsado(false);
+Compartido<uint8_t> izqPulsaciones(0);      // cuentan las pulsaciones (al Tamagotchi solo le importa que cambien)
+Compartido<uint8_t> centroPulsaciones(0);
+Compartido<uint8_t> derPulsaciones(0);
+Compartido<uint8_t> centroCortas(0);        // pulsaciones cortas del CENTRO (OK / siguiente)
+Compartido<uint8_t> centroLargas(0);        // pulsaciones largas del CENTRO, 800 ms (volver / salir)
+
+static bool apretado()               { return true; }
+static bool suelto()                 { return false; }
+static uint8_t contarUna(uint8_t n)  { return static_cast<uint8_t>(n + 1); }
+
+// escribirBoton(cuando, que boton, {que hacer}). Por ejemplo (contarUna, izqPulsaciones, izqPulsaciones) es:
+// izqPulsaciones = contarUna(izqPulsaciones)
+static void ligarBotonesTamagotchi()
+    {
+    // B = IZQUIERDO
+    escribirBoton(EventoBoton::Pulsacion, Boton::B, {crearEjecucionFunciones(apretado, izqPulsado),
+                                                      crearEjecucionFunciones(contarUna, izqPulsaciones, izqPulsaciones)});
+    escribirBoton(EventoBoton::Liberacion, Boton::B, {crearEjecucionFunciones(suelto, izqPulsado)});
+
+    // A = CENTRO (ademas, corta = OK y larga = volver)
+    escribirBoton(EventoBoton::Pulsacion, Boton::A, {crearEjecucionFunciones(apretado, centroPulsado),
+                                                      crearEjecucionFunciones(contarUna, centroPulsaciones, centroPulsaciones)});
+    escribirBoton(EventoBoton::Liberacion, Boton::A, {crearEjecucionFunciones(suelto, centroPulsado)});
+    escribirBoton(EventoBoton::PulsacionCorta, Boton::A, {crearEjecucionFunciones(contarUna, centroCortas, centroCortas)});
+    escribirBoton(EventoBoton::PulsacionLarga, Boton::A, {crearEjecucionFunciones(contarUna, centroLargas, centroLargas)});
+
+    // C = DERECHO
+    escribirBoton(EventoBoton::Pulsacion, Boton::C, {crearEjecucionFunciones(apretado, derPulsado),
+                                                      crearEjecucionFunciones(contarUna, derPulsaciones, derPulsaciones)});
+    escribirBoton(EventoBoton::Liberacion, Boton::C, {crearEjecucionFunciones(suelto, derPulsado)});
+    }
 
 static Ejemplo ejemplo = {nullptr, nullptr};     // vacio = se ejecuta vuestro codigo
 
@@ -45,8 +79,14 @@ void setup()
     imuOrientacionIniciar(inclinacionX, inclinacionY);  // dejar la placa quieta el primer segundo: ese es el 0
     imuPasosIniciar(pasos);
 
+    // ---- Botones ----
+    ligarBotonesTamagotchi();
+
+    // ---- El Tamagotchi de Nico y Javier ----
+    App_Iniciar();
+
     // ---- Pantalla ----
-    // No hay que iniciar nada: el Tamagotchi pide los frames el solo
+    // No hay que iniciar nada: el Tamagotchi pide los frames con pantallaObtener() (Core/Src/nico/dibujo.cpp)
     }
 
 void loop()
@@ -58,7 +98,7 @@ void loop()
         }
 
     // ---- El Tamagotchi de Nico y Javier ----
-    // Tiene su propio bucle de fotogramas dentro (menus, minijuegos, pokedex...), asi que esta llamada no vuelve.
-    // Dibuja con la pantalla de Guillermo, lee sus botones, espera con esperar() y cuenta los pasos de "pasos" (arriba).
-    App_Ejecutar();
+    // Un fotograma cada vuelta: lee los botones de arriba, mueve las cosas segun el tiempo que ha pasado,
+    // dibuja con pantallaObtener() + grafico:: + presentar() y vuelve. Cuenta los pasos de "pasos" (arriba).
+    App_Fotograma();
     }
