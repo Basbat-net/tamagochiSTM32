@@ -758,6 +758,137 @@ static volatile uint32_t numErrores = 0;
 static volatile uint32_t numMuestras = 0;
 static volatile uint32_t muestrasPerdidas = 0;
 
+// ---- Modos: donde escribir los resultados ----
+// Los punteros los ponen las funciones publicas y los usa la tarea, siempre dentro de una seccion critica: asi, cuando una funcion de
+// parar vuelve, la tarea ya no puede escribir en la variable
+static Compartido<bool> *destinoOk = nullptr;          // nullptr con imuArrancar() de tests
+static Compartido<float> *destinoX = nullptr;          // nullptr = modo orientacion apagado
+static Compartido<float> *destinoY = nullptr;
+static Compartido<uint32_t> *destinoPasos = nullptr;   // nullptr = modo pasos apagado
+static volatile bool calibracionPedida = false;
+static volatile bool reanudarPasosPedido = false;
+
+// El 0 de la orientacion: media de la gravedad de las primeras muestras (50 son 1 segundo a 50 Hz)
+static constexpr uint32_t MUESTRAS_CALIBRACION = 50;
+static uint32_t muestrasCalibracion = 0;
+static float origen[3] = {0.0f, 0.0f, 1.0f};
+
+// El sentido de x e y (si van al reves, ponerlo a -1)
+static constexpr float SIGNO_X = 1.0f;
+static constexpr float SIGNO_Y = 1.0f;
+
+// Con cuantos fallos seguidos se da el sensor por perdido, y cada cuanto se reintenta
+static constexpr uint32_t FALLOS_PARA_PERDIDO = 5;
+static constexpr uint32_t REINTENTO_MS = 1000;
+static uint32_t fallosSeguidos = 0;
+
+static void publicarOk(bool ok)
+    {
+    taskENTER_CRITICAL();
+    if (destinoOk != nullptr)
+        {
+        destinoOk->escribir(ok);
+        }
+    taskEXIT_CRITICAL();
+    }
+
+static void publicarPasos(uint32_t pasos)
+    {
+    taskENTER_CRITICAL();
+    if (destinoPasos != nullptr)
+        {
+        destinoPasos->escribir(pasos);
+        }
+    taskEXIT_CRITICAL();
+    }
+
+// La inclinacion respecto al 0, a partir de la gravedad que mide el acelerometro (no del filtro, que falla cerca de 90 grados).
+// "ahora" es la gravedad de este momento con longitud 1. Derecha = +Y del sensor, arriba = +X del sensor.
+// false si el 0 se hizo con el eje Y vertical
+static bool calcularInclinacion(const float ahora[3], float &gradosX, float &gradosY)
+    {
+    // derecha: el eje Y del sensor, quitandole la parte que va en la direccion del 0
+    float derecha[3] = {-origen[1] * origen[0], 1.0f - origen[1] * origen[1], -origen[1] * origen[2]};
+    float largo = sqrtf(derecha[0] * derecha[0] + derecha[1] * derecha[1] + derecha[2] * derecha[2]);
+    if (largo < 0.1f)
+        {
+        return false;
+        }
+    for (int i = 0; i < 3; i++)
+        {
+        derecha[i] /= largo;
+        }
+    // abajo: perpendicular al 0 y a la derecha
+    const float abajo[3] = {origen[1] * derecha[2] - origen[2] * derecha[1],
+                            origen[2] * derecha[0] - origen[0] * derecha[2],
+                            origen[0] * derecha[1] - origen[1] * derecha[0]};
+    float coseno = 0.0f, u = 0.0f, v = 0.0f;
+    for (int i = 0; i < 3; i++)
+        {
+        coseno += origen[i] * ahora[i];
+        u += derecha[i] * ahora[i];
+        v += abajo[i] * ahora[i];
+        }
+    const float seno = sqrtf(u * u + v * v);
+    const float total = atan2f(seno, coseno) * 180.0f / 3.14159265f;
+    gradosX = (seno > 0.001f) ? SIGNO_X * total * u / seno : 0.0f;
+    gradosY = (seno > 0.001f) ? -SIGNO_Y * total * v / seno : 0.0f;
+    return true;
+    }
+
+// Una muestra mas para el modo orientacion: primero hace el 0 y despues publica x e y
+static void actualizarOrientacion(const MuestraFisicaImu &fisica)
+    {
+    if (calibracionPedida)
+        {
+        calibracionPedida = false;
+        muestrasCalibracion = 0;
+        origen[0] = origen[1] = origen[2] = 0.0f;
+        }
+    float g[3] = {fisica.acelX, fisica.acelY, fisica.acelZ};
+    const float modulo = sqrtf(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+    if (destinoX == nullptr || modulo < 0.1f)
+        {
+        return;
+        }
+    for (int i = 0; i < 3; i++)
+        {
+        g[i] /= modulo;
+        }
+
+    if (muestrasCalibracion < MUESTRAS_CALIBRACION)
+        {
+        for (int i = 0; i < 3; i++)
+            {
+            origen[i] += g[i];
+            }
+        muestrasCalibracion++;
+        if (muestrasCalibracion == MUESTRAS_CALIBRACION)
+            {
+            const float largo = sqrtf(origen[0] * origen[0] + origen[1] * origen[1] + origen[2] * origen[2]);
+            for (int i = 0; i < 3; i++)
+                {
+                origen[i] /= largo;
+                }
+            }
+        return;
+        }
+
+    float x = 0.0f;
+    float y = 0.0f;
+    if (!calcularInclinacion(g, x, y))
+        {
+        return;
+        }
+    taskENTER_CRITICAL();
+    if (destinoX != nullptr && !calibracionPedida)
+        {
+        destinoX->escribir(x);
+        destinoY->escribir(y);
+        }
+    taskEXIT_CRITICAL();
+    }
+
 // La ultima muestra, con la que se queda cualquier tarea que la pida
 static Compartido<MuestraImu> ultimaMuestra;
 static uint32_t secuencia = 0;
@@ -836,6 +967,7 @@ static bool arrancarMuestreo()
     filtro.iniciar();
     primeraMuestra = true;
     restoCiclos = 0;
+    fallosSeguidos = 0;
 
     // reseteo a 0 de todo y ya
     imuMuestreoEsperar(0);
@@ -877,8 +1009,22 @@ static void procesarTick()
     if (estado != STATUS_OK)
         {
         registrarError(estado);
+        fallosSeguidos++;
+        if (fallosSeguidos >= FALLOS_PARA_PERDIDO)
+            {
+            publicarOk(false);
+            if (destinoOk != nullptr)
+                {
+                // Se para sin hablar con el sensor y la tarea lo volvera a preparar desde cero
+                imuMuestreoParar();
+                enMarcha = false;
+                sensorListo = false;
+                }
+            }
         return;
         }
+    fallosSeguidos = 0;
+    publicarOk(true);
 
     MuestraCrudaImu cruda;
     decodificarRafagaImu(rafagaDma, cruda);
@@ -895,7 +1041,20 @@ static void procesarTick()
     float dtSegundos = static_cast<float>(deltaCiclos) / static_cast<float>(SystemCoreClock);
 
     filtro.actualizar(fisica, dtSegundos);
-    detector.actualizar(fisica, tiempoMs);
+    if (reanudarPasosPedido)
+        {
+        // Se olvida el ritmo de antes de parar, pero no la cuenta
+        reanudarPasosPedido = false;
+        const uint32_t pasosGuardados = detector.pasos;
+        detector.iniciar();
+        detector.pasos = pasosGuardados;
+        }
+    if (destinoPasos != nullptr || destinoOk == nullptr)
+        {
+        detector.actualizar(fisica, tiempoMs);
+        publicarPasos(detector.pasos);
+        }
+    actualizarOrientacion(fisica);
 
     // Se publica el resultado para el resto del programa
     secuencia++;
@@ -938,6 +1097,7 @@ static void tareaMuestreoImu(void *parametro)
             MuestraImu publica = ultimaMuestra.leer();
             publica.pasos = 0;
             ultimaMuestra.escribir(publica);
+            publicarPasos(0);
             }
         if (!muestreoPedido && enMarcha)
             {
@@ -947,7 +1107,11 @@ static void tareaMuestreoImu(void *parametro)
             {
             if (!arrancarMuestreo())
                 {
-                muestreoPedido = false;   // no ha podido: la orden se descarta y el motivo queda en imuEstado().ultimoError
+                publicarOk(false);
+                if (destinoOk == nullptr)
+                    {
+                    muestreoPedido = false;   // tests: la orden se descarta y el motivo queda en imuEstado().ultimoError
+                    }
                 }
             }
         else if (muestreoPedido && enMarcha && frecuenciaPedida != frecuenciaActiva)
@@ -957,7 +1121,8 @@ static void tareaMuestreoImu(void *parametro)
             }
 
         // 2. Dormir hasta el siguiente aviso. Parado, hasta que llegue una orden; en marcha, hasta el siguiente tick.
-        imuMuestreoEsperar(enMarcha ? TIMEOUT_TICK_MS : ESPERAR_SIN_LIMITE);
+        // Si se ha pedido muestrear y no se ha podido, se despierta cada segundo para reintentar
+        imuMuestreoEsperar(enMarcha ? TIMEOUT_TICK_MS : (muestreoPedido ? REINTENTO_MS : ESPERAR_SIN_LIMITE));
 
         if (enMarcha)
             {
@@ -994,9 +1159,87 @@ status_t imuArrancar(uint16_t frecuenciaHz)
         {
         return STATUS_NOT_READY;
         }
+    taskENTER_CRITICAL();
+    destinoOk = nullptr;
+    taskEXIT_CRITICAL();
     frecuenciaPedida = frecuenciaHz;
     muestreoPedido = true;
     xTaskNotifyGive(tareaImu);   // despierta la tarea para que mire la orden
+    return STATUS_OK;
+    }
+
+status_t imuArrancar(Compartido<bool> &imuOk, uint16_t frecuenciaHz)
+    {
+    if (frecuenciaHz < FRECUENCIA_IMU_MIN_HZ || frecuenciaHz > FRECUENCIA_IMU_MAX_HZ)
+        {
+        return STATUS_INVALID_ARG;
+        }
+    if (tareaImu == nullptr)
+        {
+        return STATUS_NOT_READY;
+        }
+    taskENTER_CRITICAL();
+    destinoOk = &imuOk;
+    imuOk.escribir(false);       // true en cuanto llegue la primera muestra
+    taskEXIT_CRITICAL();
+    frecuenciaPedida = frecuenciaHz;
+    muestreoPedido = true;
+    xTaskNotifyGive(tareaImu);
+    return STATUS_OK;
+    }
+
+status_t imuOrientacionIniciar(Compartido<float> &x, Compartido<float> &y)
+    {
+    if (tareaImu == nullptr)
+        {
+        return STATUS_NOT_READY;
+        }
+    taskENTER_CRITICAL();
+    x.escribir(0.0f);
+    y.escribir(0.0f);
+    destinoX = &x;
+    destinoY = &y;
+    calibracionPedida = true;
+    taskEXIT_CRITICAL();
+    return STATUS_OK;
+    }
+
+status_t imuOrientacionParar()
+    {
+    if (tareaImu == nullptr)
+        {
+        return STATUS_NOT_READY;
+        }
+    taskENTER_CRITICAL();
+    destinoX = nullptr;
+    destinoY = nullptr;
+    taskEXIT_CRITICAL();
+    return STATUS_OK;
+    }
+
+status_t imuPasosIniciar(Compartido<uint32_t> &pasos)
+    {
+    if (tareaImu == nullptr)
+        {
+        return STATUS_NOT_READY;
+        }
+    taskENTER_CRITICAL();
+    destinoPasos = &pasos;
+    pasos.escribir(ultimaMuestra.leer().pasos);
+    reanudarPasosPedido = true;
+    taskEXIT_CRITICAL();
+    return STATUS_OK;
+    }
+
+status_t imuPasosParar()
+    {
+    if (tareaImu == nullptr)
+        {
+        return STATUS_NOT_READY;
+        }
+    taskENTER_CRITICAL();
+    destinoPasos = nullptr;
+    taskEXIT_CRITICAL();
     return STATUS_OK;
     }
 
@@ -1007,6 +1250,12 @@ status_t imuParar()
         {
         return STATUS_NOT_READY;
         }
+    imuOrientacionParar();
+    imuPasosParar();
+    publicarOk(false);
+    taskENTER_CRITICAL();
+    destinoOk = nullptr;
+    taskEXIT_CRITICAL();
     muestreoPedido = false;
     xTaskNotifyGive(tareaImu);
     return STATUS_OK;

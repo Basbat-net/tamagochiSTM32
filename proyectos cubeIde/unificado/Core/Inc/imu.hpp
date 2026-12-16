@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include "common/estado.hpp"
+#include "common/compartido.hpp"
 
 // (pend) paso 1 del IMU: todo este fichero. Logica pura, sin HAL ni FreeRTOS.
 
@@ -161,13 +162,43 @@ uint32_t imuMarcaTiempoCiclos();
 // Solo para la interrupcion (la llama callbacks_hal.cpp)
 void imuMuestreoDesdeISR();
 
-// ---- API publica de la IMU ----
-// (pend) pasos 7 y 8 del IMU: todo este bloque. Es lo unico que tiene que usar el resto del programa.
-// Las funciones de lectura (imuObtenerUltima...) son solo para tareas, no para interrupciones.
+// ---- API de la IMU ----
+// Lo que tiene que usar el resto del programa es lo que esta en "API publica". Lo de "solo para tests" existe para los ficheros de tests/.
+// Las variables que se pasan por referencia las escribe la tarea del IMU, por eso son Compartido<>. Tienen que seguir existiendo mientras el
+// modo este encendido (globales o static, no locales de una funcion que termina).
 
 constexpr uint16_t FRECUENCIA_IMU_MIN_HZ = 16;       // limite del timer de 16 bits a 1 MHz
 constexpr uint16_t FRECUENCIA_IMU_MAX_HZ = 200;
 constexpr uint16_t FRECUENCIA_IMU_DEFECTO_HZ = 50;   // el detector de pasos esta pensado para 50 Hz
+
+// ==================== API publica ====================
+
+// Crea la tarea de la IMU. NO bloquea ni toca el sensor: la tarea lo inicia en cuanto el scheduler arranque
+// (son unos 120 ms de esperas). Se llama una vez desde main, antes de vTaskStartScheduler.
+status_t imuIniciar();
+
+// Despierta el sensor y empieza a muestrear. No bloquea. "imuOk" pasa a true cuando llegan muestras y a false si el sensor no responde
+// (al arrancar o despues, por ejemplo si se suelta un cable). Si no responde se reintenta solo cada segundo.
+status_t imuArrancar(Compartido<bool> &imuOk, uint16_t frecuenciaHz = FRECUENCIA_IMU_DEFECTO_HZ);
+
+// Apaga los dos modos, deja de muestrear y duerme el sensor. "imuOk" queda en false
+status_t imuParar();
+
+// Modo orientacion. Al empezar hace el 0: promedia el primer segundo de muestras (dejar la placa quieta) y mientras tanto x e y valen 0.
+// Despues, x e y son los grados inclinados respecto a ese 0: x positivo a la derecha, y positivo hacia arriba. sqrt(x*x + y*y) es la
+// inclinacion total (0 a 180). Girar la placa plana sobre la mesa no cambia nada (no hay magnetometro). Llamarlo otra vez repite el 0.
+// No funciona si al hacer el 0 la placa esta apoyada de lado, con el eje Y del sensor vertical.
+status_t imuOrientacionIniciar(Compartido<float> &x, Compartido<float> &y);
+status_t imuOrientacionParar();              // x e y se quedan con el ultimo valor
+
+// Modo pasos: mientras esta encendido cuenta pasos y los escribe en "pasos". Parar no borra la cuenta: al volver a empezar sigue
+status_t imuPasosIniciar(Compartido<uint32_t> &pasos);
+status_t imuPasosParar();
+void imuPasosReiniciar();                    // cuenta a 0 (la tarea lo hace en cuanto pueda)
+
+// ================== Solo para tests ==================
+// Arrancar sin "imuOk": cuenta pasos siempre y no reintenta si falla
+status_t imuArrancar(uint16_t frecuenciaHz = FRECUENCIA_IMU_DEFECTO_HZ);
 
 // La muestra publica: unidades fisicas y ya filtrada
 struct MuestraImu
@@ -192,27 +223,14 @@ struct EstadoImu
     uint32_t muestrasPerdidas;     // ticks del timer que la tarea no llego a atender
     };
 
-// Crea la tarea de la IMU. NO bloquea ni toca el sensor: la tarea lo inicia en cuanto el scheduler arranque
-// (son unos 120 ms de esperas). Se puede llamar desde main antes de vTaskStartScheduler.
-// Para saber si el sensor contesto hay que mirar imuEstado().sensorListo.
-status_t imuIniciar();
-
-// Ordenes: no bloquean, solo avisan a la tarea. imuArrancar despierta el sensor y empieza a muestrear;
-// si el sensor no estaba listo lo reintenta. Mirar imuEstado().enMarcha para saber si ha funcionado.
-// imuParar apaga el timer y duerme el sensor (y deja de contar pasos).
-// Frecuencia fuera de rango: STATUS_INVALID_ARG. Sin imuIniciar previo: STATUS_NOT_READY.
-status_t imuArrancar(uint16_t frecuenciaHz = FRECUENCIA_IMU_DEFECTO_HZ);
-status_t imuParar();
-
 // La ultima muestra procesada. STATUS_NOT_READY si todavia no hay ninguna o tiene mas de 250 ms (no se esta muestreando).
 status_t imuObtenerUltima(MuestraImu *salida);
 
-// Lo mismo, pero solo los dos angulos
+// Lo mismo, pero solo los dos angulos del filtro (no son los del modo orientacion, y fallan cerca de 90 grados)
 status_t imuObtenerOrientacion(float *cabeceo, float *alabeo);
 
 // Pasos contados. Siempre responde (no mira si la muestra es reciente)
 uint32_t imuPasos();
-void imuPasosReiniciar();   // la tarea lo hace en cuanto pueda; vale tambien con el muestreo parado
 
 EstadoImu imuEstado();
 
