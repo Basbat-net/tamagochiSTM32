@@ -60,7 +60,7 @@ struct alignas(4) Frame
 // y solo se ven en la pantalla real. Si se cambia de modulo, se tocan solo estos.
 constexpr uint8_t DESPLAZAMIENTO_COLUMNA = 2;      // el chip tiene mas memoria que cristal: la imagen empieza 2 columnas dentro
 constexpr uint8_t DESPLAZAMIENTO_FILA = 1;         // y 1 fila dentro
-constexpr bool ORDEN_BGR = true;                   // este modulo tiene rojo y azul cambiados de fabrica
+constexpr bool ORDEN_BGR = false;                  // poner a true si en la pantalla salen cambiados el rojo y el azul
 constexpr bool INVERTIR_COLORES = false;
 constexpr uint8_t ORIENTACION_MADCTL = 0xC0;       // bits MY y MX: pantalla en vertical como esta montada
 constexpr uint8_t BIT_ORDEN_BGR_MADCTL = 0x08;
@@ -204,6 +204,9 @@ struct EstadoPantalla
     uint8_t  retroiluminacion;    // el brillo pedido, de 0 a 100
     };
 EstadoPantalla pantallaEstado();
+
+// Para pruebas: true = cada frame se manda entero, sin comparar con el anterior. false (por defecto) = solo lo que cambia
+void pantallaForzarCompleto(bool activar);
 
 // (pend) REGLAS PARA ANIMAR, sacadas de las pruebas en la placa (2026-12-15). Detalles en pantalla-pruebas-descartadas (memoria) y en
 // test_pantalla_ciclo.cpp

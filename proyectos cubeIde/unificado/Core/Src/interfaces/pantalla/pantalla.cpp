@@ -886,6 +886,13 @@ status_t pantallaDormir(bool activar)
     return STATUS_OK;
     }
 
+static volatile bool forzarCompleto = false;    // lo pone la app, lo lee la tarea de la pantalla
+
+void pantallaForzarCompleto(bool activar)
+    {
+    forzarCompleto = activar;
+    }
+
 EstadoPantalla pantallaEstado()
     {
     EstadoPantalla estado;
@@ -1010,7 +1017,7 @@ static void tareaPantalla(void *)
         RegionPantalla regiones[PANTALLA_MAX_REGIONES];
         uint8_t numRegiones = 0; // Nos importa porque puede mandar refrescar varios rectangulos
         // Refresh de la pantalla entera
-        if (pantallaDesactualizada || frameAnterior == nullptr)
+        if (forzarCompleto || pantallaDesactualizada || frameAnterior == nullptr)
             {
             regiones[0] = {0, 0, PANTALLA_ANCHO - 1, PANTALLA_ALTO - 1};
             numRegiones = 1;
