@@ -1,5 +1,6 @@
 #include "main.h"
 #include "gpio.h"
+#include "usuario.hpp"
 #include "FreeRTOS.h"
 #include "task.h"
 #include <stdio.h>
@@ -114,6 +115,8 @@ int main()
         {
         Error_Handler();
         }
+
+    usuarioIniciar();   // la tarea que llama a setup() y loop()
 
     vTaskStartScheduler();   // De momento sin tareas: solo corre la idle
 
