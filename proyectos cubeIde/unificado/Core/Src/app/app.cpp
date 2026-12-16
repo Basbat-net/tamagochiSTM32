@@ -6,6 +6,7 @@
 #include "task.h"
 #include "usuario.hpp"
 #include "botones.hpp"
+#include "haptica.hpp"
 #include "imu.hpp"
 #include "pantalla.hpp"
 
@@ -71,6 +72,12 @@ int main()
     SystemClock_Config(); // Init reloj
     MX_GPIO_Init(); // Init gpio
     // COSAS NO TOCAR FINAL
+
+    // Vibracion (antes que los botones, que la usan)
+    if (hapticaIniciar() != STATUS_OK)
+        {
+        Error_Handler();
+        }
 
     // Botones
     if (botonesIniciar() != STATUS_OK)

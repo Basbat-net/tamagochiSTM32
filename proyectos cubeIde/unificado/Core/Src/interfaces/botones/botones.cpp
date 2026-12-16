@@ -1,4 +1,5 @@
 #include "botones.hpp"
+#include "haptica.hpp"
 #include "main.h"   // (pend) paso 4: para HAL (GPIO, TIM, NVIC)
 #include "FreeRTOS.h"
 #include "task.h"
@@ -224,6 +225,12 @@ static void tareaDespachador(void *)
             {
         	// Se comprueba si es valido, si no lo es se va al siguiente y no hay que borrar porque ya lo hace xQueueReceive
             continue;
+            }
+
+        // Toque de vibracion en cuanto el antirrebotes da por buena la pulsacion
+        if (mensajeBoton.evento == EventoBoton::Pulsacion)
+            {
+            vibrar();
             }
 
         ListaEjecucionFunciones copia;

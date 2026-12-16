@@ -35,7 +35,7 @@ static Ejemplo ejemplo = {nullptr, nullptr};     // vacio = se ejecuta vuestro c
 void setup()
     {
     // ---- Para probar un ejemplo, descomentar UNA de estas lineas ----
-    // ejemplo = EJEMPLO_BOTONES;
+    ejemplo = EJEMPLO_BOTONES;
     // ejemplo = EJEMPLO_IMU;
     // ejemplo = EJEMPLO_PANTALLA;
 
