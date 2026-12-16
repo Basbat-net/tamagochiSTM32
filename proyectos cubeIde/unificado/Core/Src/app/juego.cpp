@@ -12,6 +12,7 @@
 #include "imu.hpp"
 #include "pantalla.hpp"
 #include "grafico.hpp"
+#include "../nico/app.h"   // el Tamagotchi de Nico y Javier (Core/Src/nico)
 
 // ---- Datos de la IMU ----
 // Los va escribiendo sola la IMU. Se leen con .leer(), por ejemplo: float x = inclinacionX.leer();
@@ -21,21 +22,15 @@ Compartido<float> inclinacionY(0.0f);       // grados, positivo hacia arriba
 Compartido<uint32_t> pasos(0);              // pasos contados
 
 // ---- Que hace cada boton ----
-// Rellenad la que os haga falta. Deben ser cortas: nada de esperar() ni bucles largos aqui dentro.
-// Si cambian una variable que tambien usa loop(), que sea Compartido<>.
-void aCorta() { }
-void aLarga() { }
-void bCorta() { }
-void bLarga() { }
-void cCorta() { }
-void cLarga() { }
+// El Tamagotchi apunta sus propios botones al arrancar (Core/Src/nico/puente_botones.cpp):
+//   A (azul) = CENTRO, B (PE7) = IZQUIERDO, C (PE8) = DERECHO
 
 static Ejemplo ejemplo = {nullptr, nullptr};     // vacio = se ejecuta vuestro codigo
 
 void setup()
     {
     // ---- Para probar un ejemplo, descomentar UNA de estas lineas ----
-    ejemplo = EJEMPLO_BOTONES;
+    // ejemplo = EJEMPLO_BOTONES;
     // ejemplo = EJEMPLO_IMU;
     // ejemplo = EJEMPLO_PANTALLA;
 
@@ -45,21 +40,13 @@ void setup()
         return;
         }
 
-    // ---- Botones ----  (A = boton azul, B = PE7, C = PE8)
-    escribirBoton(EventoBoton::PulsacionCorta, Boton::A, {crearEjecucionFunciones(aCorta)});
-    escribirBoton(EventoBoton::PulsacionLarga, Boton::A, {crearEjecucionFunciones(aLarga)});
-    escribirBoton(EventoBoton::PulsacionCorta, Boton::B, {crearEjecucionFunciones(bCorta)});
-    escribirBoton(EventoBoton::PulsacionLarga, Boton::B, {crearEjecucionFunciones(bLarga)});
-    escribirBoton(EventoBoton::PulsacionCorta, Boton::C, {crearEjecucionFunciones(cCorta)});
-    escribirBoton(EventoBoton::PulsacionLarga, Boton::C, {crearEjecucionFunciones(cLarga)});
-
     // ---- IMU ----
     imuArrancar(imuOk);                                 // empieza a medir
     imuOrientacionIniciar(inclinacionX, inclinacionY);  // dejar la placa quieta el primer segundo: ese es el 0
     imuPasosIniciar(pasos);
 
     // ---- Pantalla ----
-    // No hay que iniciar nada: en loop() se pide un frame, se dibuja y se presenta
+    // No hay que iniciar nada: el Tamagotchi pide los frames el solo
     }
 
 void loop()
@@ -70,13 +57,8 @@ void loop()
         return;
         }
 
-    // Una y otra vez: actualizar el juego y dibujar
-
-    PrestamoFrame frame = pantallaObtener();
-    grafico::rellenar(frame, Color::Blanco);
-
-    // ... dibujar aqui ...
-
-    frame.presentar();
-    esperar(33);      // unas 30 veces por segundo
+    // ---- El Tamagotchi de Nico y Javier ----
+    // Tiene su propio bucle de fotogramas dentro (menus, minijuegos, pokedex...), asi que esta llamada no vuelve.
+    // Dibuja con la pantalla de Guillermo, lee sus botones, espera con esperar() y cuenta los pasos de "pasos" (arriba).
+    App_Ejecutar();
     }
