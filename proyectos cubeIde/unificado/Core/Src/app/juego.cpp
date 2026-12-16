@@ -3,9 +3,10 @@
 //   - Solo puede haber un setup() y un loop() en todo el proyecto: no los repitais en otros ficheros.
 //     Lo mejor es que cada uno haga sus funciones (en su fichero) y que desde aqui solo se llamen.
 //   - Para esperar usad esperar(ms), no HAL_Delay.
-//   - Para probar un ejemplo (Core/Src/ejemplos) hay que poner su flag a 1 y quitar o comentar este setup() y loop().
+//   - Para probar un ejemplo (Core/Src/ejemplos), descomentar su linea al principio de setup().
 
 #include "main.h"
+#include "ejemplos.hpp"
 #include "usuario.hpp"
 #include "botones.hpp"
 #include "imu.hpp"
@@ -29,8 +30,21 @@ void bLarga() { }
 void cCorta() { }
 void cLarga() { }
 
+static Ejemplo ejemplo = {nullptr, nullptr};     // vacio = se ejecuta vuestro codigo
+
 void setup()
     {
+    // ---- Para probar un ejemplo, descomentar UNA de estas lineas ----
+    // ejemplo = EJEMPLO_BOTONES;
+    // ejemplo = EJEMPLO_IMU;
+    // ejemplo = EJEMPLO_PANTALLA;
+
+    if (ejemplo.setup != nullptr)       // con un ejemplo activo no se hace nada mas de vuestro codigo
+        {
+        ejemplo.setup();
+        return;
+        }
+
     // ---- Botones ----  (A = boton azul, B = PE7, C = PE8)
     escribirBoton(EventoBoton::PulsacionCorta, Boton::A, {crearEjecucionFunciones(aCorta)});
     escribirBoton(EventoBoton::PulsacionLarga, Boton::A, {crearEjecucionFunciones(aLarga)});
@@ -50,6 +64,12 @@ void setup()
 
 void loop()
     {
+    if (ejemplo.loop != nullptr)
+        {
+        ejemplo.loop();
+        return;
+        }
+
     // Una y otra vez: actualizar el juego y dibujar
 
     PrestamoFrame frame = pantallaObtener();

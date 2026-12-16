@@ -1,5 +1,4 @@
-// 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_PANTALLA 0
+// Para ejecutar este ejemplo: descomentar su linea en setup(), en Core/Src/app/juego.cpp
 
 // (pend) EJEMPLO DE LA PANTALLA: siete demos, se pasa a la siguiente con el boton azul
 //
@@ -16,11 +15,10 @@
 //
 // Montaje de la pantalla: ver ejemplo_imu.cpp. Los sprites del perro se generan con tools/png_a_sprites.py
 
-#if ACTIVAR_EJEMPLO_PANTALLA
-
 #include "main.h"
 #include <stdio.h>
 #include "usuario.hpp"
+#include "ejemplos.hpp"
 #include "pantalla.hpp"
 #include "grafico.hpp"
 #include "animacion.hpp"
@@ -257,13 +255,13 @@ namespace
     uint32_t inicioDemoMs = 0;
     }
 
-void setup()
+void ejemploPantalla::setup()
     {
     escribirBoton(EventoBoton::Pulsacion, Boton::A, {crearEjecucionFunciones(siguienteDemo, demo, demo)});
     inicioDemoMs = HAL_GetTick();
     }
 
-void loop()
+void ejemploPantalla::loop()
     {
     const int actual = demo.leer();
     if (actual != demoEnPantalla)       // demo nueva: su tiempo empieza en 0
@@ -279,5 +277,3 @@ void loop()
     frame.presentar();
     esperar(ESPERA_ENTRE_FRAMES_MS);
     }
-
-#endif /* ACTIVAR_EJEMPLO_PANTALLA */

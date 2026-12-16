@@ -1,5 +1,4 @@
-// 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_BOTONES 0
+// Para ejecutar este ejemplo: descomentar su linea en setup(), en Core/Src/app/juego.cpp
 
 // EJEMPLO DE LOS BOTONES: pulsacion corta y larga de tres botones, cambiando lo que hacen en marcha
 //
@@ -21,11 +20,10 @@
 //   - El primer juego se pone en setup() y luego se cambia desde loop(): se puede hacer en cualquier sitio y en cualquier momento.
 //   - Las funciones reciben y devuelven variables Compartido<>: crearEjecucionFunciones(funcion, donde guardar, parametros...)
 
-#if ACTIVAR_EJEMPLO_BOTONES
-
 #include "main.h"
 #include <stdio.h>
 #include "usuario.hpp"
+#include "ejemplos.hpp"
 #include "botones.hpp"
 #include "pantalla.hpp"
 #include "grafico.hpp"
@@ -170,14 +168,14 @@ namespace
         }
     }
 
-void setup()
+void ejemploBotones::setup()
     {
     ligarIndicadores();
     ligarContador();                 // el primer juego
     inicioJuegoMs = HAL_GetTick();
     }
 
-void loop()
+void ejemploBotones::loop()
     {
     // Cada 30 segundos se cambia lo que hacen los botones, desde aqui
     if (HAL_GetTick() - inicioJuegoMs >= DURACION_JUEGO_MS)
@@ -200,5 +198,3 @@ void loop()
     frame.presentar();
     esperar(ESPERA_ENTRE_FRAMES_MS);
     }
-
-#endif /* ACTIVAR_EJEMPLO_BOTONES */

@@ -1,5 +1,4 @@
-// 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_IMU 0
+// Para ejecutar este ejemplo: descomentar su linea en setup(), en Core/Src/app/juego.cpp
 
 // (pend) EJEMPLO DE LA IMU: modo orientacion y modo pasos
 //
@@ -30,9 +29,7 @@
 //   - IMU: SCL=PA8, SDA=PB4, con resistencias de 4,7k a 3V en SDA y SCL (ver la memoria del proyecto).
 //   - Los ejes: derecha = +Y del sensor, arriba = +X. Si van al reves, cambiar SIGNO_X o SIGNO_Y en imu.cpp.
 //
-// No usa nada de RTOS: solo define setup() y loop() (ver usuario.hpp, y el final de este fichero).
-
-#if ACTIVAR_EJEMPLO_IMU
+// No usa nada de RTOS: solo define su setup() y su loop() (ver usuario.hpp, y el final de este fichero).
 
 #include "main.h"
 #include <stdio.h>
@@ -42,6 +39,7 @@
 #include "pantalla.hpp"
 #include "grafico.hpp"
 #include "usuario.hpp"
+#include "ejemplos.hpp"
 
 namespace
     {
@@ -117,14 +115,14 @@ namespace
     }
 
 // He implementado el setup() y loop de arduino para que podais usar las cosas más comodamente y no tengais que andar metiendoos con rtos
-void setup()
+void ejemploImu::setup()
     {
     imuArrancar(imuOk); // esta es la funcion que va al principio del código, pone a punto todas las cosas del imu
     imuOrientacionIniciar(gradosX, gradosY);	// el modo de orientacion
     imuPasosIniciar(pasos);			// el modo de pasos
     }
 
-void loop()
+void ejemploImu::loop()
     {
 	// todo esto de la pantalla no lo mireis aqui miradlo en el ejemplo de la pantalla
     PrestamoFrame frame = pantallaObtener();
@@ -132,5 +130,3 @@ void loop()
     frame.presentar();
     esperar(ESPERA_ENTRE_FRAMES_MS);
     }
-
-#endif /* ACTIVAR_EJEMPLO_IMU */
