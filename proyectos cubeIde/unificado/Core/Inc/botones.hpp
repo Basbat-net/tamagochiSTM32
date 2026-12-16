@@ -19,7 +19,8 @@ enum class EventoBoton : uint8_t
     Ninguno,
     Pulsacion,
     Liberacion,
-    PulsacionLarga
+    PulsacionLarga,
+    PulsacionCorta     // released without having reached PulsacionLarga. Sent just before Liberacion
     };
 
 // Debouncer for ONE button. Pure logic, no hardware access.

@@ -1,5 +1,5 @@
 // 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_PANTALLA 1
+#define ACTIVAR_EJEMPLO_PANTALLA 0
 
 // (pend) EJEMPLO DE LA PANTALLA: seis demos, se pasa a la siguiente con el boton azul
 //

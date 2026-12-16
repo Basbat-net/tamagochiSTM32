@@ -95,7 +95,7 @@ struct EventoEnCola
     };
 
 // Variables de config arbitrarias
-constexpr uint8_t NUM_EVENTOS_CON_LISTA = 3;      // Pulsacion, Liberacion, PulsacionLarga
+constexpr uint8_t NUM_EVENTOS_CON_LISTA = 4;      // Pulsacion, Liberacion, PulsacionLarga, PulsacionCorta
 constexpr uint8_t PROFUNDIDAD_COLA = 16;
 constexpr uint16_t PILA_DESPACHADOR_PALABRAS = 384;
 
@@ -259,8 +259,8 @@ struct ConfiguracionBoton
 static const ConfiguracionBoton configuracion[NUM_BOTONES] =
     {
     {GPIOA,   GPIO_PIN_0, true},     // A: boton azul de la placa (PA0)
-    {nullptr, 0,          true},     // B: sin cablear
-    {nullptr, 0,          true}      // C: sin cablear
+    {GPIOE,   GPIO_PIN_7, true},     // B: PE7, boton a 3V (con pull-down)
+    {GPIOE,   GPIO_PIN_8, true}      // C: PE8, boton a 3V (con pull-down)
     };
 
 static AntirreboteBoton antirrebotes[NUM_BOTONES];
@@ -413,6 +413,12 @@ void botonesMuestrearDesdeISR()
         bool pulsado = (nivelAlto == config.activoAlto);
 
         EventoBoton evento = antirrebotes[i].actualizar(pulsado); //llama el antirrebotes y devuelve lo que pasa
+
+        // Al soltar sin haber llegado a la larga ha sido una pulsacion corta: se avisa antes que de la liberacion
+        if (evento == EventoBoton::Liberacion && !antirrebotes[i].largaDisparada)
+            {
+            botonesEventoDesdeISR(static_cast<Boton>(i), EventoBoton::PulsacionCorta);
+            }
 
         // Comprueba que el evento es algo (pueden ser varias) y llama al interrupt
         if (evento != EventoBoton::Ninguno)
