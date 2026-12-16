@@ -1,4 +1,5 @@
 #include "grafico.hpp"
+#include <math.h>
 
 // (pend) paso 2 de la pantalla: este fichero entero (solo logica pura)
 
@@ -164,20 +165,34 @@ namespace grafico
         }
 
     // Una linea de (x0, y0) a (x1, y1), con los dos puntos incluidos. Lo que se sale de la pantalla no se dibuja
-    void linea(Frame &frame, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color)
+    void linea(Frame &frame, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color, uint8_t grosor)
         {
         const int32_t izquierda = x0 < x1 ? x0 : x1;
         const int32_t arriba = y0 < y1 ? y0 : y1;
         const int32_t ancho = (x0 < x1 ? x1 - x0 : x0 - x1) + 1;
         const int32_t alto = (y0 < y1 ? y1 - y0 : y0 - y1) + 1;
 
-        // Horizontal o vertical: es un rectangulo de 1 pixel de grueso, que se rellena mucho mas rapido
-        if (y0 == y1 || x0 == x1)
+        if (grosor == 0)
             {
-            rectanguloRelleno(frame, static_cast<int16_t>(izquierda), static_cast<int16_t>(arriba), static_cast<int16_t>(ancho),
-                              static_cast<int16_t>(alto), color);
             return;
             }
+
+        // Horizontal o vertical: es un rectangulo, que se rellena mucho mas rapido
+        if (y0 == y1 || x0 == x1)
+            {
+            const int32_t antes = (grosor - 1) / 2;       // lo que engorda hacia arriba o hacia la izquierda
+            const bool horizontal = (y0 == y1);
+            rectanguloRelleno(frame, static_cast<int16_t>(horizontal ? izquierda : izquierda - antes),
+                              static_cast<int16_t>(horizontal ? arriba - antes : arriba),
+                              static_cast<int16_t>(horizontal ? ancho : grosor), static_cast<int16_t>(horizontal ? grosor : alto), color);
+            return;
+            }
+
+        // En diagonal cada paso pinta un trocito cruzado a la linea: vertical si la linea es mas bien tumbada y horizontal si es mas
+        // bien de pie. Se alarga segun la inclinacion para que el grosor se vea igual en todos los angulos
+        const bool tumbada = ancho >= alto;
+        const float largoLinea = sqrtf(static_cast<float>((ancho - 1) * (ancho - 1) + (alto - 1) * (alto - 1)));
+        const int32_t tramo = static_cast<int32_t>(lroundf(grosor * largoLinea / ((tumbada ? ancho : alto) - 1)));
 
         // En diagonal (algoritmo de Bresenham): se avanza de pixel en pixel, y "error" dice cuando toca moverse en cada eje
         const int32_t pasoX = x0 < x1 ? 1 : -1;
@@ -187,7 +202,10 @@ namespace grafico
         int32_t error = (ancho - 1) - (alto - 1);
         while (true)
             {
-            pixel(frame, static_cast<int16_t>(x), static_cast<int16_t>(y), color);
+            for (int32_t i = -(tramo - 1) / 2; i <= tramo / 2; i++)
+                {
+                pixel(frame, static_cast<int16_t>(tumbada ? x : x + i), static_cast<int16_t>(tumbada ? y + i : y), color);
+                }
             if (x == x1 && y == y1)
                 {
                 break;
@@ -207,18 +225,20 @@ namespace grafico
         }
 
     // Pinta rectangulo sin rellenar
-    void rectangulo(Frame &frame, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color)
+    void rectangulo(Frame &frame, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color, uint8_t grosor)
         {
-        if (ancho <= 0 || alto <= 0)
+        // Un borde de 1 pixel, luego otro por dentro, y asi "grosor" veces o hasta que no quede hueco
+        for (int16_t i = 0; i < grosor && ancho - 2 * i > 0 && alto - 2 * i > 0; i++)
             {
-            return;
+            const int16_t izquierda = static_cast<int16_t>(x + i);
+            const int16_t arriba = static_cast<int16_t>(y + i);
+            const int16_t derecha = static_cast<int16_t>(x + ancho - 1 - i);
+            const int16_t abajo = static_cast<int16_t>(y + alto - 1 - i);
+            linea(frame, izquierda, arriba, derecha, arriba, color);
+            linea(frame, izquierda, abajo, derecha, abajo, color);
+            linea(frame, izquierda, arriba, izquierda, abajo, color);
+            linea(frame, derecha, arriba, derecha, abajo, color);
             }
-        const int16_t derecha = static_cast<int16_t>(x + ancho - 1);
-        const int16_t abajo = static_cast<int16_t>(y + alto - 1);
-        linea(frame, x, y, derecha, y, color);                  // arriba
-        linea(frame, x, abajo, derecha, abajo, color);          // abajo
-        linea(frame, x, y, x, abajo, color);                    // izquierda
-        linea(frame, derecha, y, derecha, abajo, color);        // derecha
         }
 
     // Los circulos: el diametro es 2 * radio + 1 pixeles. Un pixel (dx, dy) respecto al centro esta dentro si dx*dx + dy*dy <= radio*radio + radio
@@ -244,10 +264,33 @@ namespace grafico
             }
         }
 
-    void circulo(Frame &frame, int16_t centroX, int16_t centroY, int16_t radio, Pixel color)
+    void circulo(Frame &frame, int16_t centroX, int16_t centroY, int16_t radio, Pixel color, uint8_t grosor)
         {
-        if (radio < 0)
+        if (radio < 0 || grosor == 0)
             {
+            return;
+            }
+        if (grosor > radio)              // no queda hueco
+            {
+            circuloRelleno(frame, centroX, centroY, radio, color);
+            return;
+            }
+        if (grosor > 1)
+            {
+            // Un anillo: lo que esta dentro del circulo de fuera y fuera del de dentro (de radio "radio - grosor")
+            const int32_t fuera = static_cast<int32_t>(radio) * radio + radio;
+            const int32_t hueco = static_cast<int32_t>(radio - grosor) * (radio - grosor) + (radio - grosor);
+            for (int32_t dy = -radio; dy <= radio; dy++)
+                {
+                for (int32_t dx = -radio; dx <= radio; dx++)
+                    {
+                    const int32_t distancia = dx * dx + dy * dy;
+                    if (distancia <= fuera && distancia > hueco)
+                        {
+                        pixel(frame, static_cast<int16_t>(centroX + dx), static_cast<int16_t>(centroY + dy), color);
+                        }
+                    }
+                }
             return;
             }
         const int32_t limite = static_cast<int32_t>(radio) * radio + radio;
@@ -352,21 +395,21 @@ namespace grafico
             }
         }
 
-    void linea(PrestamoFrame &prestamo, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color)
+    void linea(PrestamoFrame &prestamo, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color, uint8_t grosor)
         {
         Frame *frame = prestamo.frame();
         if (frame != nullptr)
             {
-            linea(*frame, x0, y0, x1, y1, color);
+            linea(*frame, x0, y0, x1, y1, color, grosor);
             }
         }
 
-    void rectangulo(PrestamoFrame &prestamo, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color)
+    void rectangulo(PrestamoFrame &prestamo, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color, uint8_t grosor)
         {
         Frame *frame = prestamo.frame();
         if (frame != nullptr)
             {
-            rectangulo(*frame, x, y, ancho, alto, color);
+            rectangulo(*frame, x, y, ancho, alto, color, grosor);
             }
         }
 
@@ -388,12 +431,12 @@ namespace grafico
             }
         }
 
-    void circulo(PrestamoFrame &prestamo, int16_t centroX, int16_t centroY, int16_t radio, Pixel color)
+    void circulo(PrestamoFrame &prestamo, int16_t centroX, int16_t centroY, int16_t radio, Pixel color, uint8_t grosor)
         {
         Frame *frame = prestamo.frame();
         if (frame != nullptr)
             {
-            circulo(*frame, centroX, centroY, radio, color);
+            circulo(*frame, centroX, centroY, radio, color, grosor);
             }
         }
 

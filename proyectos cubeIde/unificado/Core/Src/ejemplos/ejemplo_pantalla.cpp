@@ -48,26 +48,41 @@ namespace
     // - pixel: No recomiendo usarla a no ser que sea estrictamente necesario porque por cosas internas del código es lento ir
     // 			pixel a pixel y sale mejor hacer formas enteras (los sprites son otro rollo pero está enseñado más abajo)
     // 			param: (frame (explico abajo que es), posX, posY, color)
-    // - linea: para horizontales y verticales es un relleno de 1 de ancho en esa direccion y ya, para angulos arbitrarios he
+    // - linea: para horizontales y verticales es un relleno en esa direccion y ya, para angulos arbitrarios he
     // 			implementado el algoritmo de Bresenham
-    //			param: (frame,x0, x1, y0, y1, color)
-    // - Rectángulo/rectanguloRelleno: la logica es diferente asi que lo separo por separado, se llaman igual en cuanto a parametros
-    //			param: (frame, x0,x1,y0,y1,color)
+    //			param: (frame, x0, y0, x1, y1, color, grosor)        de (x0, y0) a (x1, y1)
+    // - Rectángulo/rectanguloRelleno: la logica es diferente asi que lo separo por separado
+    //			param: (frame, x, y, ancho, alto, color, grosor)     (x, y) es la esquina de arriba a la izquierda
     // - Circulo/circuloRelleno: La logica da un poco igual xq es rara, solo que estan igual separados y ya
-    //			param: (frame, xcentro, ycentro, radio, color)
+    //			param: (frame, xcentro, ycentro, radio, color, grosor)
+    // El grosor es opcional (si no se pone es 1) y solo lo tienen linea, rectangulo y circulo: las formas rellenas no lo necesitan.
+    // En rectangulo y circulo el borde engorda hacia dentro
+    //
+    // En pantalla, en cada fila: a la izquierda con grosor 1 y a la derecha con grosor 4
     void demoFormas(PrestamoFrame &frame, uint32_t)
         {
         for (int16_t x = 8; x < 120; x += 4)
             {
-            grafico::pixel(frame, x, 24, Color::Negro);
+            grafico::pixel(frame, x, 18, Color::Negro);
             }
-        grafico::linea(frame, 8, 34, 119, 34, Color::Rojo);
-        grafico::linea(frame, 8, 40, 56, 80, Color::Negro);          // en diagonal
-        grafico::linea(frame, 64, 40, 64, 79, Color::Azul);
-        grafico::rectangulo(frame, 8, 90, 50, 40, Color::Negro);
-        grafico::rectanguloRelleno(frame, 70, 90, 50, 40, Color::Verde);
-        grafico::circulo(frame, 33, 145, 12, Color::Negro);          // centro y radio
-        grafico::circuloRelleno(frame, 95, 145, 12, Color::Azul);
+
+        // Lineas horizontales y en diagonal
+        grafico::linea(frame, 8, 28, 58, 28, Color::Rojo);               // sin grosor: 1
+        grafico::linea(frame, 70, 28, 120, 28, Color::Rojo, 4);
+        grafico::linea(frame, 8, 36, 56, 64, Color::Negro);
+        grafico::linea(frame, 70, 36, 118, 64, Color::Negro, 4);
+
+        // Rectangulos
+        grafico::rectangulo(frame, 8, 72, 50, 34, Color::Negro);
+        grafico::rectangulo(frame, 70, 72, 50, 34, Color::Negro, 4);
+
+        // Circulos: centro y radio
+        grafico::circulo(frame, 33, 126, 14, Color::Azul);
+        grafico::circulo(frame, 95, 126, 14, Color::Azul, 4);
+
+        // Las formas rellenas
+        grafico::rectanguloRelleno(frame, 8, 144, 50, 14, Color::Verde);
+        grafico::circuloRelleno(frame, 95, 151, 7, Color::Azul);
         }
 
     // ---- 2. Texto ----
