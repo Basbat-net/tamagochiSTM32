@@ -1,18 +1,20 @@
 #include "Especies.h"
-#include "CargadorSprites.h"
 #include <cstdlib>
-
-// Color del cuerpo del perro en PET.png (el que se cambia en las provisionales)
-static constexpr uint8_t COLOR_ORIGINAL = Color::NARANJA;
+#include "sprites/perro.hpp"      // [UNIFICADO] sprites de 16 bits hechos con tools/png_a_sprites.py
+#include "sprites/gato.hpp"
+#include "sprites/pinguino.hpp"
+#include "sprites/elefante.hpp"
+#include "sprites/panda.hpp"
+#include "sprites/dino.hpp"
 
 static const Especie TABLA[NUM_ESPECIES] = {
-    //  nombre        rareza        %   pasos  hoja              color provisional
-    { "PERRO",      "COMUN",      30,   20,  SPRITES_PET,      Color::NARANJA       },
-    { "GATO",       "COMUN",      30,   20,  SPRITES_GATO,     Color::NARANJA       },
-    { "PINGUINO",   "ESPECIAL",   20,   30,  SPRITES_PINGUINO, Color::NARANJA       },
-    { "ELEFANTE",   "MITICO",      8,   40,  SPRITES_ELEFANTE, Color::NARANJA       },
-    { "PANDA",      "MITICO",      8,   40,  SPRITES_PANDA,    Color::NARANJA       },  // antes LEON (no hay sprite de leon)
-    { "DINO",       "LEGENDARIO",  4,   60,  SPRITES_DINO,     Color::NARANJA       },
+    //  nombre        rareza        %   pasos  poses     manchas del huevo
+    { "PERRO",      "COMUN",      30,   20,  PERRO,    Paleta::NARANJA      },
+    { "GATO",       "COMUN",      30,   20,  GATO,     Paleta::NARANJA_GATO },
+    { "PINGUINO",   "ESPECIAL",   20,   30,  PINGUINO, Paleta::AZUL_NOCHE   },
+    { "ELEFANTE",   "MITICO",      8,   40,  ELEFANTE, Paleta::CELESTE      },
+    { "PANDA",      "MITICO",      8,   40,  PANDA,    Paleta::GRIS_PANDA   },  // antes LEON (no hay sprite de leon)
+    { "DINO",       "LEGENDARIO",  4,   60,  DINO,     Paleta::CORAL        },
 };
 
 const Especie& Especies::obtener(uint8_t especie) {
@@ -32,19 +34,4 @@ uint8_t Especies::sortear(uint32_t excluidas) {
         r -= TABLA[e].probabilidad;
     }
     return SIN_ESPECIE;
-}
-
-uint8_t Especies::colorPixel(uint8_t especie, uint8_t c) {
-    // Solo las provisionales (las que usan el perro) se pintan de otro color
-    if (c == COLOR_ORIGINAL && obtener(especie).hoja == SPRITES_PET) return obtener(especie).colorCuerpo;
-    return c;
-}
-
-void Especies::cargarHoja(uint8_t especie, HojaMascota& hoja) {
-    const Especie& e = obtener(especie);
-    for (int p = 0; p < HojaMascota::TOTAL_POSES; ++p) {
-        for (int i = 0; i < HojaMascota::ANCHO * HojaMascota::ALTO; ++i) {
-            hoja.sprites[p][i] = colorPixel(especie, e.hoja[p][i]);
-        }
-    }
 }
