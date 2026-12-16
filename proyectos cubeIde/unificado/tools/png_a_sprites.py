@@ -167,6 +167,37 @@ def a_rgb565(color):
     return valor - 1 if valor == TRANSPARENTE else valor   # que un magenta del dibujo no desaparezca
 
 
+def generar_fondo(args, nombre):
+    """--fondo: la imagen entera como un solo sprite del tamano de la pantalla (sin buscar bloques ni quitar el fondo)."""
+    ancho, alto = 128, 160
+    imagen = Image.open(args.hoja).convert("RGBA")
+    base = Image.new("RGBA", imagen.size, (255, 255, 255, 255))   # lo transparente queda blanco
+    imagen = Image.alpha_composite(base, imagen).convert("RGB")
+    # Si no mide 128x160: se escala hasta cubrir la pantalla y se recorta lo que sobra por el centro
+    escala = max(ancho / imagen.width, alto / imagen.height)
+    imagen = imagen.resize((max(ancho, round(imagen.width * escala)), max(alto, round(imagen.height * escala))), Image.NEAREST)
+    x, y = (imagen.width - ancho) // 2, (imagen.height - alto) // 2
+    imagen = imagen.crop((x, y, x + ancho, y + alto))
+    datos = [a_rgb565(c) for c in imagen.getdata()]
+
+    fichero = nombre.lower()
+    cabecera = args.salida / "Inc" / "sprites"
+    fuente = args.salida / "Src" / "sprites"
+    cabecera.mkdir(parents=True, exist_ok=True)
+    fuente.mkdir(parents=True, exist_ok=True)
+    aviso = "// GENERADO por tools/png_a_sprites.py a partir de %s. No editar a mano\n" % args.hoja.name
+    (cabecera / (fichero + ".hpp")).write_text(
+        aviso + "#ifndef SPRITES_%s_HPP\n#define SPRITES_%s_HPP\n\n#include \"grafico.hpp\"\n\nextern const Sprite %s;\n\n#endif\n"
+        % (nombre, nombre, nombre))
+    filas = "".join("    " + ",".join("0x%04X" % v for v in datos[f * ancho:(f + 1) * ancho]) + ",\n" for f in range(alto))
+    (fuente / (fichero + ".cpp")).write_text(
+        aviso + '#include "sprites/%s.hpp"\n\nstatic const Pixel %s_DATOS[%d * %d] =\n    {\n%s    };\n\nconst Sprite %s = {%d, %d, %s_DATOS};\n'
+        % (fichero, nombre, ancho, alto, filas, nombre, ancho, alto, nombre))
+    print("Escrito %s y %s (%d bytes de flash)" % (cabecera / (fichero + ".hpp"), fuente / (fichero + ".cpp"), ancho * alto * 2))
+    if args.preview:
+        imagen.resize((ancho * 4, alto * 4), Image.NEAREST).save(args.preview)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("hoja", type=Path)
@@ -176,11 +207,15 @@ def main():
     ap.add_argument("--bloque", type=float, help="pixeles de la imagen por pixel del dibujo (si la medida automatica falla)")
     ap.add_argument("--salida", type=Path, default=Path(__file__).resolve().parent.parent / "Core", help="carpeta Core")
     ap.add_argument("--preview", type=Path, help="guarda un PNG ampliado con el resultado")
+    ap.add_argument("--fondo", action="store_true", help="la imagen es un fondo de pantalla (128x160), no una hoja de poses")
     args = ap.parse_args()
 
     nombre = args.nombre.upper()
     if not re.fullmatch(r"[A-Z_][A-Z0-9_]*", nombre):
         sys.exit("El nombre solo puede tener letras sin acentos, numeros y _")
+    if args.fondo:
+        generar_fondo(args, nombre)
+        return
     columnas, filas = (int(v) for v in args.rejilla.lower().split("x"))
 
     imagen = Image.open(args.hoja).convert("RGBA")

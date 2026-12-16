@@ -310,6 +310,23 @@ namespace grafico
             }
         }
 
+    // Cubre toda la pantalla con el sprite: uno de 128x160 entra una vez, uno mas pequeno se repite como un mosaico.
+    // Los pixeles transparentes no se pintan (queda lo que hubiera en el frame)
+    void dibujarFondo(Frame &frame, const Sprite &sprite)
+        {
+        if (sprite.datos == nullptr || sprite.ancho == 0 || sprite.alto == 0)
+            {
+            return;
+            }
+        for (int32_t y = 0; y < PANTALLA_ALTO; y += sprite.alto)
+            {
+            for (int32_t x = 0; x < PANTALLA_ANCHO; x += sprite.ancho)
+                {
+                dibujarSprite(frame, sprite, static_cast<int16_t>(x), static_cast<int16_t>(y));
+                }
+            }
+        }
+
     // Dibuja como tal un sprite (esto posiblemente es lo que más se use). Con espejo = true sale mirando al otro lado
     void dibujarSprite(Frame &frame, const Sprite &sprite, int16_t x, int16_t y, bool espejo)
         {
@@ -446,6 +463,15 @@ namespace grafico
         if (frame != nullptr)
             {
             circuloRelleno(*frame, centroX, centroY, radio, color);
+            }
+        }
+
+    void dibujarFondo(PrestamoFrame &prestamo, const Sprite &sprite)
+        {
+        Frame *frame = prestamo.frame();
+        if (frame != nullptr)
+            {
+            dibujarFondo(*frame, sprite);
             }
         }
 

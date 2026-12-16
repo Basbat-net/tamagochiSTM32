@@ -1,12 +1,13 @@
 // 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_PANTALLA 0
+#define ACTIVAR_EJEMPLO_PANTALLA 1
 
-// (pend) EJEMPLO DE LA PANTALLA: seis demos, se pasa a la siguiente con el boton azul
+// (pend) EJEMPLO DE LA PANTALLA: siete demos, se pasa a la siguiente con el boton azul
 //
 // NO PROBADO EN LA PLACA todavia.
 //
 //   1. Formas     2. Texto      3. Colores
 //   4. Sprites    5. Perro andando (se da la vuelta en los bordes)    6. Movimiento lineal y suavizado
+//   7. Fondo: un sprite de 128x160 detras de todo
 //
 // Como se usa la pantalla, en cada vuelta de loop():
 //   PrestamoFrame frame = pantallaObtener();    // un frame para dibujar
@@ -25,11 +26,12 @@
 #include "animacion.hpp"
 #include "botones.hpp"
 #include "sprites/perro.hpp"
+#include "sprites/pradera.hpp"
 
 namespace
     {
 	// todo esto da igual son cosas de la demo
-    constexpr int NUM_DEMOS = 6;
+    constexpr int NUM_DEMOS = 7;
     constexpr uint32_t ESPERA_ENTRE_FRAMES_MS = 16;
 
     constexpr Pixel FONDO = Color::Blanco;
@@ -224,6 +226,17 @@ namespace
                                    static_cast<int16_t>(animacionInterpolar(106, 146, suave)), 12, 12, Color::Azul);
         }
 
+    // ---- 7. Fondo ----
+    // grafico::dibujarFondo pinta un sprite en toda la pantalla. Va lo primero: todo lo que se dibuje despues queda encima
+    void demoFondo(PrestamoFrame &frame, uint32_t)
+        {
+        grafico::dibujarFondo(frame, PRADERA);
+        grafico::dibujarSprite(frame, PERRO[POSE_DEFAULT], 48, 80);
+        // El fondo ha tapado el titulo: se vuelve a poner, con un recuadro blanco para que se lea
+        grafico::rectanguloRelleno(frame, 2, 2, 58, 12, Color::Blanco);
+        grafico::texto(frame, "7/7 Fondo", 4, 4, TEXTO);
+        }
+
     struct Demo
         {
         const char *titulo;
@@ -232,12 +245,13 @@ namespace
 
     const Demo DEMOS[NUM_DEMOS] =
         {
-        {"1/6 Formas", demoFormas},
-        {"2/6 Texto", demoTexto},
-        {"3/6 Colores", demoColores},
-        {"4/6 Sprites", demoSprites},
-        {"5/6 Paseo", demoPaseo},
-        {"6/6 Movimiento", demoMovimiento},
+        {"1/7 Formas", demoFormas},
+        {"2/7 Texto", demoTexto},
+        {"3/7 Colores", demoColores},
+        {"4/7 Sprites", demoSprites},
+        {"5/7 Paseo", demoPaseo},
+        {"6/7 Movimiento", demoMovimiento},
+        {"7/7 Fondo", demoFondo},
         };
 
     int demoEnPantalla = 0;

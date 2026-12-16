@@ -1,5 +1,5 @@
 // 1 = ejemplo activado, 0 = desactivado. Solo uno de los ejemplos o tests que dibujan en la pantalla puede estar a 1
-#define ACTIVAR_EJEMPLO_BOTONES 1
+#define ACTIVAR_EJEMPLO_BOTONES 0
 
 // EJEMPLO DE LOS BOTONES: pulsacion corta y larga de tres botones, cambiando lo que hacen en marcha
 //

@@ -80,6 +80,24 @@ Cada pose queda centrada en horizontal y apoyada en el borde de abajo del sprite
 | El dibujo sale deformado o con píxeles de más o de menos | pasa el tamaño del bloque a mano con `--bloque` |
 | Colores cambiados en la pantalla (rojo por azul) | no es el script: mira `ORDEN_BGR` en `Core/Inc/pantalla.hpp` |
 
+## Fondos de pantalla
+
+Una imagen suelta (no una hoja de poses) se convierte en un sprite de 128x160 con `--fondo`:
+
+```bash
+python3 tools/png_a_sprites.py assets/sprites/pradera.png PRADERA --fondo
+```
+
+Si la imagen no mide 128x160 se escala hasta cubrir la pantalla y se recorta por el centro. Lo transparente queda blanco.
+
+```cpp
+#include "sprites/pradera.hpp"
+
+grafico::dibujarFondo(frame, PRADERA);   // lo primero: lo que se dibuje despues queda encima
+```
+
+Cada fondo ocupa 40 KB de flash.
+
 ## Memoria
 
 Los sprites son `const`, así que se quedan en la flash y no gastan RAM. Cada hoja de 9 poses ocupa unos 18 KB con tamaño 32 y 28 KB con tamaño 40 (de 512 KB). Solo ocupan los que se usan en el código.

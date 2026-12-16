@@ -51,6 +51,7 @@ namespace grafico
     void rectanguloRelleno(Frame &frame, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color);
 
     // Dibuja el sprite con su esquina de arriba a la izquierda en (x, y). Los pixeles de COLOR_TRANSPARENTE se saltan
+    void dibujarFondo(Frame &frame, const Sprite &sprite);      // el sprite en toda la pantalla (si es mas pequeno, se repite)
     void dibujarSprite(Frame &frame, const Sprite &sprite, int16_t x, int16_t y, bool espejo = false);
 
     // Escribe un texto con la esquina de arriba a la izquierda en (x, y). "escala" agranda cada pixel de la letra
@@ -68,6 +69,7 @@ namespace grafico
     void linea(PrestamoFrame &prestamo, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color, uint8_t grosor = 1);      // de un punto a otro, los dos incluidos
     void rectangulo(PrestamoFrame &prestamo, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color, uint8_t grosor = 1);
     void rectanguloRelleno(PrestamoFrame &prestamo, int16_t x, int16_t y, int16_t ancho, int16_t alto, Pixel color);
+    void dibujarFondo(PrestamoFrame &prestamo, const Sprite &sprite);      // el sprite en toda la pantalla (si es mas pequeno, se repite)
     void dibujarSprite(PrestamoFrame &prestamo, const Sprite &sprite, int16_t x, int16_t y, bool espejo = false);
     void circulo(PrestamoFrame &prestamo, int16_t centroX, int16_t centroY, int16_t radio, Pixel color, uint8_t grosor = 1);          // solo el borde
     void circuloRelleno(PrestamoFrame &prestamo, int16_t centroX, int16_t centroY, int16_t radio, Pixel color);
