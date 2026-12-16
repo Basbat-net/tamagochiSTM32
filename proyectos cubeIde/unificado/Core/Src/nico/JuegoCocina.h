@@ -33,7 +33,7 @@ private:
     uint8_t mascotaAlto;
 
     ObjetoCocina objetos[MAX_OBJETOS];
-    int contadorAparicion;
+    uint32_t msAparicion;   // [UNIFICADO] antes contaba fotogramas
     TipoComida ultimoComido;   // [NUEVO] lo último que ha cogido (NINGUNO si nada)
     uint8_t comidos;           // [NUEVO] bit (1 << tipo) por cada cosa cogida en este fotograma
 
@@ -45,7 +45,7 @@ public:
 
     void reiniciar();
     // Devuelve el cambio de comida en este fotograma (+10, -10 o 0)
-    int actualizar(bool izquierdaPulsada, bool derechaPulsada);
+    int actualizar(bool izquierdaPulsada, bool derechaPulsada, uint32_t dtMs);   // [UNIFICADO] dtMs = tiempo pasado
 
     float obtenerMascotaX() const;
     float obtenerMascotaY() const;

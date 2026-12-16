@@ -37,7 +37,7 @@ public:
 
     // Llamar en cada fotograma (~30 FPS).
     // Devuelve true en el fotograma en que la pelota toca el suelo (fin de partida).
-    bool actualizar(bool izquierdaPulsada, bool derechaPulsada);
+    bool actualizar(bool izquierdaPulsada, bool derechaPulsada, uint32_t dtMs);   // [UNIFICADO] dtMs = tiempo pasado
 
     float obtenerMascotaX() const;
     float obtenerMascotaY() const;
