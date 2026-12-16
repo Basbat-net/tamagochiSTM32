@@ -163,16 +163,47 @@ namespace grafico
             }
         }
 
-    // Pinta linea horizontal
-    void lineaH(Frame &frame, int16_t x, int16_t y, int16_t largo, Pixel color)
+    // Una linea de (x0, y0) a (x1, y1), con los dos puntos incluidos. Lo que se sale de la pantalla no se dibuja
+    void linea(Frame &frame, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color)
         {
-        rectanguloRelleno(frame, x, y, largo, 1, color);
-        }
+        const int32_t izquierda = x0 < x1 ? x0 : x1;
+        const int32_t arriba = y0 < y1 ? y0 : y1;
+        const int32_t ancho = (x0 < x1 ? x1 - x0 : x0 - x1) + 1;
+        const int32_t alto = (y0 < y1 ? y1 - y0 : y0 - y1) + 1;
 
-    // Pinta linea vertical
-    void lineaV(Frame &frame, int16_t x, int16_t y, int16_t largo, Pixel color)
-        {
-        rectanguloRelleno(frame, x, y, 1, largo, color);
+        // Horizontal o vertical: es un rectangulo de 1 pixel de grueso, que se rellena mucho mas rapido
+        if (y0 == y1 || x0 == x1)
+            {
+            rectanguloRelleno(frame, static_cast<int16_t>(izquierda), static_cast<int16_t>(arriba), static_cast<int16_t>(ancho),
+                              static_cast<int16_t>(alto), color);
+            return;
+            }
+
+        // En diagonal (algoritmo de Bresenham): se avanza de pixel en pixel, y "error" dice cuando toca moverse en cada eje
+        const int32_t pasoX = x0 < x1 ? 1 : -1;
+        const int32_t pasoY = y0 < y1 ? 1 : -1;
+        int32_t x = x0;
+        int32_t y = y0;
+        int32_t error = (ancho - 1) - (alto - 1);
+        while (true)
+            {
+            pixel(frame, static_cast<int16_t>(x), static_cast<int16_t>(y), color);
+            if (x == x1 && y == y1)
+                {
+                break;
+                }
+            const int32_t doble = 2 * error;
+            if (doble > -(alto - 1))
+                {
+                error -= alto - 1;
+                x += pasoX;
+                }
+            if (doble < ancho - 1)
+                {
+                error += ancho - 1;
+                y += pasoY;
+                }
+            }
         }
 
     // Pinta rectangulo sin rellenar
@@ -182,14 +213,62 @@ namespace grafico
             {
             return;
             }
-        lineaH(frame, x, y, ancho, color);                                          // arriba
-        lineaH(frame, x, static_cast<int16_t>(y + alto - 1), ancho, color);         // abajo
-        lineaV(frame, x, y, alto, color);                                           // izquierda
-        lineaV(frame, static_cast<int16_t>(x + ancho - 1), y, alto, color);         // derecha
+        const int16_t derecha = static_cast<int16_t>(x + ancho - 1);
+        const int16_t abajo = static_cast<int16_t>(y + alto - 1);
+        linea(frame, x, y, derecha, y, color);                  // arriba
+        linea(frame, x, abajo, derecha, abajo, color);          // abajo
+        linea(frame, x, y, x, abajo, color);                    // izquierda
+        linea(frame, derecha, y, derecha, abajo, color);        // derecha
         }
 
-    // Dibuja como tal un sprite (esto posiblemente es lo que más se use)
-    void copiar(Frame &frame, const Sprite &sprite, int16_t x, int16_t y)
+    // Los circulos: el diametro es 2 * radio + 1 pixeles. Un pixel (dx, dy) respecto al centro esta dentro si dx*dx + dy*dy <= radio*radio + radio
+    // (el "+ radio" es medio pixel de margen: sin el salen picos arriba, abajo y a los lados). linea y pixel ya recortan lo que se sale
+    void circuloRelleno(Frame &frame, int16_t centroX, int16_t centroY, int16_t radio, Pixel color)
+        {
+        if (radio < 0)
+            {
+            return;
+            }
+        const int32_t limite = static_cast<int32_t>(radio) * radio + radio;
+        int32_t dx = radio;
+        for (int32_t dy = 0; dy <= radio; dy++)
+            {
+            while (dx * dx + dy * dy > limite)        // cada fila es igual o mas estrecha que la anterior
+                {
+                dx--;
+                }
+            const int16_t x = static_cast<int16_t>(centroX - dx);
+            const int16_t xFin = static_cast<int16_t>(centroX + dx);
+            linea(frame, x, static_cast<int16_t>(centroY - dy), xFin, static_cast<int16_t>(centroY - dy), color);
+            linea(frame, x, static_cast<int16_t>(centroY + dy), xFin, static_cast<int16_t>(centroY + dy), color);
+            }
+        }
+
+    void circulo(Frame &frame, int16_t centroX, int16_t centroY, int16_t radio, Pixel color)
+        {
+        if (radio < 0)
+            {
+            return;
+            }
+        const int32_t limite = static_cast<int32_t>(radio) * radio + radio;
+        int32_t x = radio;
+        // Se calcula un octavo del circulo y se copia a los otros siete
+        for (int32_t y = 0; y <= x; y++)
+            {
+            const int32_t puntos[8][2] = {{x, y}, {-x, y}, {x, -y}, {-x, -y}, {y, x}, {-y, x}, {y, -x}, {-y, -x}};
+            for (const auto &p : puntos)
+                {
+                pixel(frame, static_cast<int16_t>(centroX + p[0]), static_cast<int16_t>(centroY + p[1]), color);
+                }
+            while (x > 0 && x * x + (y + 1) * (y + 1) > limite)
+                {
+                x--;
+                }
+            }
+        }
+
+    // Dibuja como tal un sprite (esto posiblemente es lo que más se use). Con espejo = true sale mirando al otro lado
+    void dibujarSprite(Frame &frame, const Sprite &sprite, int16_t x, int16_t y, bool espejo)
         {
         if (sprite.datos == nullptr)
             {
@@ -204,7 +283,8 @@ namespace grafico
             {
             for (int32_t columna = columnaInicio; columna < columnaFin; columna++)
                 {
-                Pixel color = sprite.datos[fila * sprite.ancho + columna];
+                const int32_t origen = espejo ? sprite.ancho - 1 - columna : columna;
+                Pixel color = sprite.datos[fila * sprite.ancho + origen];
                 if (color != COLOR_TRANSPARENTE)
                     {
                     frame.pixeles[(y + fila) * PANTALLA_ANCHO + (x + columna)] = color;
@@ -272,21 +352,12 @@ namespace grafico
             }
         }
 
-    void lineaH(PrestamoFrame &prestamo, int16_t x, int16_t y, int16_t largo, Pixel color)
+    void linea(PrestamoFrame &prestamo, int16_t x0, int16_t y0, int16_t x1, int16_t y1, Pixel color)
         {
         Frame *frame = prestamo.frame();
         if (frame != nullptr)
             {
-            lineaH(*frame, x, y, largo, color);
-            }
-        }
-
-    void lineaV(PrestamoFrame &prestamo, int16_t x, int16_t y, int16_t largo, Pixel color)
-        {
-        Frame *frame = prestamo.frame();
-        if (frame != nullptr)
-            {
-            lineaV(*frame, x, y, largo, color);
+            linea(*frame, x0, y0, x1, y1, color);
             }
         }
 
@@ -308,12 +379,30 @@ namespace grafico
             }
         }
 
-    void copiar(PrestamoFrame &prestamo, const Sprite &sprite, int16_t x, int16_t y)
+    void dibujarSprite(PrestamoFrame &prestamo, const Sprite &sprite, int16_t x, int16_t y, bool espejo)
         {
         Frame *frame = prestamo.frame();
         if (frame != nullptr)
             {
-            copiar(*frame, sprite, x, y);
+            dibujarSprite(*frame, sprite, x, y, espejo);
+            }
+        }
+
+    void circulo(PrestamoFrame &prestamo, int16_t centroX, int16_t centroY, int16_t radio, Pixel color)
+        {
+        Frame *frame = prestamo.frame();
+        if (frame != nullptr)
+            {
+            circulo(*frame, centroX, centroY, radio, color);
+            }
+        }
+
+    void circuloRelleno(PrestamoFrame &prestamo, int16_t centroX, int16_t centroY, int16_t radio, Pixel color)
+        {
+        Frame *frame = prestamo.frame();
+        if (frame != nullptr)
+            {
+            circuloRelleno(*frame, centroX, centroY, radio, color);
             }
         }
 
