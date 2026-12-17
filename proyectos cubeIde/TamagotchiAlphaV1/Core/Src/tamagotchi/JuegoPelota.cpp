@@ -30,25 +30,29 @@ bool JuegoPelota::comprobarColisionCabeza() const {
         (pelotaY <= mascotaY + mascotaAlto);
 }
 
-bool JuegoPelota::actualizar(bool izquierdaPulsada, bool derechaPulsada) {
+// [UNIFICADO] Los numeros de velocidad son "por paso de 33 ms" (el fotograma del PC). Ahora se mueve
+// segun los milisegundos que han pasado (dtMs), asi va igual de rapido aunque cambien los fotogramas por segundo.
+bool JuegoPelota::actualizar(bool izquierdaPulsada, bool derechaPulsada, uint32_t dtMs) {
     if (finJuego) return false;
+    if (dtMs > 50) dtMs = 50;
+    const float k = dtMs / 33.0f;              // [UNIFICADO] cuantos "pasos de 33 ms" han pasado
 
     // 1. Movimiento horizontal de la mascota
     if (izquierdaPulsada && !derechaPulsada) {
-        mascotaX -= VELOCIDAD_MASCOTA;
+        mascotaX -= VELOCIDAD_MASCOTA * k;
         if (mascotaX < 0.0f) mascotaX = 0.0f;
     }
     else if (derechaPulsada && !izquierdaPulsada) {
-        mascotaX += VELOCIDAD_MASCOTA;
+        mascotaX += VELOCIDAD_MASCOTA * k;
         if (mascotaX > ANCHO_PANTALLA - mascotaAncho) {
             mascotaX = static_cast<float>(ANCHO_PANTALLA - mascotaAncho);
         }
     }
 
     // 2. Física de la pelota
-    pelotaX += pelotaVelX;
-    pelotaY += pelotaVelY;
-    pelotaVelY += GRAVEDAD;
+    pelotaX += pelotaVelX * k;
+    pelotaY += pelotaVelY * k;
+    pelotaVelY += GRAVEDAD * k;
 
     // Rebote en paredes izquierda y derecha
     if (pelotaX <= 0.0f) {
@@ -117,4 +121,4 @@ int JuegoPelota::obtenerFelicidadGanada() const {
 
 int JuegoPelota::obtenerEnergiaGastada() const {
     return finJuego ? static_cast<int>(puntuacion / 2) : 0;
-}
+}

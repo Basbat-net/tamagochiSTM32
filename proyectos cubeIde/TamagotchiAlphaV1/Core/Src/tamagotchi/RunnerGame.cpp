@@ -38,8 +38,12 @@ bool JuegoCorrer::comprobarColision() const {
         (mascota.y + mascota.alto > obstaculo.y);
 }
 
-bool JuegoCorrer::actualizar(bool saltoPulsado) {
+// [UNIFICADO] Los numeros de velocidad son "por paso de 33 ms" (el fotograma del PC). Ahora se mueve
+// segun los milisegundos que han pasado (dtMs), asi va igual de rapido aunque cambien los fotogramas por segundo.
+bool JuegoCorrer::actualizar(bool saltoPulsado, uint32_t dtMs) {
     if (finJuego) return false;
+    if (dtMs > 50) dtMs = 50;                  // tras una pausa larga no pega un salto de golpe
+    const float k = dtMs / 33.0f;              // [UNIFICADO] cuantos "pasos de 33 ms" han pasado
 
     bool saltoRealizado = false;
 
@@ -51,8 +55,8 @@ bool JuegoCorrer::actualizar(bool saltoPulsado) {
     }
 
     // 2. Física vertical (gravedad)
-    mascota.y += velYMascota;
-    velYMascota += GRAVEDAD;
+    mascota.y += velYMascota * k;
+    velYMascota += GRAVEDAD * k;
 
     // Tope del suelo
     if (mascota.y >= SUELO_Y - mascota.alto) {
@@ -62,7 +66,7 @@ bool JuegoCorrer::actualizar(bool saltoPulsado) {
     }
 
     // 3. Mover obstáculo
-    obstaculo.x -= velocidad;
+    obstaculo.x -= velocidad * k;
     if (obstaculo.x + obstaculo.ancho < 0) {
         puntuacion++;
         colocarObstaculo(static_cast<float>(ANCHO_PANTALLA + 10));   // [NUEVO]
@@ -81,4 +85,4 @@ bool JuegoCorrer::esFinJuego() const { return finJuego; }
 uint32_t JuegoCorrer::obtenerPuntuacion() const { return puntuacion; }
 Entidad JuegoCorrer::obtenerMascota() const { return mascota; }
 Entidad JuegoCorrer::obtenerObstaculo() const { return obstaculo; }
-bool JuegoCorrer::obstaculoEsPajaro() const { return obstaculoPajaro; }
+bool JuegoCorrer::obstaculoEsPajaro() const { return obstaculoPajaro; }

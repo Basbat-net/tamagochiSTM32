@@ -189,14 +189,15 @@ int Mascota::obtenerComida() const { return comida; }
 EstadoMascota Mascota::obtenerEstado() const { return estado; }
 const char* Mascota::obtenerCausaMuerte() const { return causaMuerte; }
 
+// [UNIFICADO] En mayusculas: la letra de Javier las ponia sola, la de Guillermo (grafico::texto) tiene minusculas
 const char* Mascota::obtenerNombreEstado() const {
     switch (estado) {
-    case EstadoMascota::DESPIERTO: return "Despierto";
-    case EstadoMascota::DURMIENDO: return "Durmiendo";
-    case EstadoMascota::FELIZ:     return "Feliz";
-    case EstadoMascota::TRISTE:    return "Triste";
-    case EstadoMascota::ENFERMO:   return "Enfermo";
-    case EstadoMascota::MUERTO:    return "Muerto";
-    default:                       return "Desconocido";
+    case EstadoMascota::DESPIERTO: return "DESPIERTO";
+    case EstadoMascota::DURMIENDO: return "DURMIENDO";
+    case EstadoMascota::FELIZ:     return "FELIZ";
+    case EstadoMascota::TRISTE:    return "TRISTE";
+    case EstadoMascota::ENFERMO:   return "ENFERMO";
+    case EstadoMascota::MUERTO:    return "MUERTO";
+    default:                       return "DESCONOCIDO";
     }
-}
+}

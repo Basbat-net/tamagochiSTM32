@@ -12,7 +12,7 @@ static constexpr int COMIDA_HUEVO    = 80;   // como mínimo
 static constexpr uint16_t VERSION_POKEDEX = 4;   // 4: nombres   // 2: especies nuevas (perro, gato, pinguino...)
 // [16/12] true = cada vez que se enciende o se reinicia la placa empieza una partida nueva:
 // solo el perro desbloqueado y se le pone nombre. La partida no se lee ni se escribe en la flash.
-// false = se guarda la Pokedex, el personaje, el huevo y los nombres en el sector 7 (ya reservado en .ld).
+// false = como antes (se guarda la Pokedex, el personaje, el huevo y los nombres).
 static constexpr bool PARTIDA_NUEVA_AL_ARRANCAR = true;
 // ---------------------------------------------------------------------
 

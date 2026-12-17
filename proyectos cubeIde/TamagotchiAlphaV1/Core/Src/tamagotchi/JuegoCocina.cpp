@@ -14,7 +14,7 @@ void JuegoCocina::reiniciar() {
     for (int i = 0; i < MAX_OBJETOS; ++i) {
         objetos[i].activo = false;
     }
-    contadorAparicion = 0;
+    msAparicion = 0;
     ultimoComido = TipoComida::NINGUNO; comidos = 0;
 }
 
@@ -44,26 +44,30 @@ bool JuegoCocina::comprobarColision(const ObjetoCocina& obj) const {
         (mascotaY + mascotaAlto > obj.y);
 }
 
-int JuegoCocina::actualizar(bool izquierdaPulsada, bool derechaPulsada) {
+// [UNIFICADO] Los numeros de velocidad son "por paso de 33 ms" (el fotograma del PC). Ahora se mueve
+// segun los milisegundos que han pasado (dtMs), asi va igual de rapido aunque cambien los fotogramas por segundo.
+int JuegoCocina::actualizar(bool izquierdaPulsada, bool derechaPulsada, uint32_t dtMs) {
+    if (dtMs > 50) dtMs = 50;
+    const float k = dtMs / 33.0f;              // [UNIFICADO] cuantos "pasos de 33 ms" han pasado
     int cambioComida = 0;
     ultimoComido = TipoComida::NINGUNO; comidos = 0;   // [NUEVO]
 
     // 1. Movimiento horizontal: solo se mueve mientras se mantiene pulsada una dirección
     if (izquierdaPulsada && !derechaPulsada) {
-        mascotaX -= VELOCIDAD_MASCOTA;
+        mascotaX -= VELOCIDAD_MASCOTA * k;
         if (mascotaX < 0.0f) mascotaX = 0.0f;
     }
     else if (derechaPulsada && !izquierdaPulsada) {
-        mascotaX += VELOCIDAD_MASCOTA;
+        mascotaX += VELOCIDAD_MASCOTA * k;
         if (mascotaX > ANCHO_PANTALLA - mascotaAncho) {
             mascotaX = static_cast<float>(ANCHO_PANTALLA - mascotaAncho);
         }
     }
 
-    // 2. Generar nuevos objetos periódicamente (~cada 0.5 segundos a 30 FPS)
-    contadorAparicion++;
-    if (contadorAparicion >= 15) {
-        contadorAparicion = 0;
+    // 2. Generar nuevos objetos periódicamente (cada medio segundo)
+    msAparicion += dtMs;
+    if (msAparicion >= 500) {
+        msAparicion -= 500;
         generarObjeto();
     }
 
@@ -71,7 +75,7 @@ int JuegoCocina::actualizar(bool izquierdaPulsada, bool derechaPulsada) {
     for (int i = 0; i < MAX_OBJETOS; ++i) {
         if (!objetos[i].activo) continue;
 
-        objetos[i].y += objetos[i].velocidadY;
+        objetos[i].y += objetos[i].velocidadY * k;
 
         if (comprobarColision(objetos[i])) {
             cambioComida += objetos[i].esVeneno ? -10 : 10;
@@ -91,4 +95,4 @@ float JuegoCocina::obtenerMascotaX() const { return mascotaX; }
 float JuegoCocina::obtenerMascotaY() const { return mascotaY; }
 const ObjetoCocina* JuegoCocina::obtenerObjetos() const { return objetos; }
 TipoComida JuegoCocina::obtenerUltimoComido() const { return ultimoComido; }
-uint8_t JuegoCocina::obtenerComidos() const { return comidos; }
+uint8_t JuegoCocina::obtenerComidos() const { return comidos; }

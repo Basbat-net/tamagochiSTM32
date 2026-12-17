@@ -40,6 +40,8 @@
 #include "usuario.hpp"         // [UNIFICADO] esperar() de Guillermo
 #include "common/compartido.hpp"   // [UNIFICADO] Compartido<T> de Guillermo
 #include "animacion.hpp"       // [UNIFICADO] animaciones de Guillermo (ida y vuelta, suavizar)
+#include "haptica.hpp"         // [TamagotchiAlphaV1] vibracion en huevo y nacimiento
+#include "ldr.hpp"             // [TamagotchiAlphaV1] sensor de luz LDR (ciclo dia/noche)
 #include "Especies.h"          // [NUEVO] Pokedex: especies
 #include "Pokedex.h"           // [NUEVO] Pokedex, huevo y guardado en flash
 #include <cmath>
@@ -81,6 +83,7 @@ uint32_t msDesdeUltimaVez(uint32_t& anterior) {
 //    B (PE7) = IZQUIERDO      A (azul, PA0) = CENTRO      C (PE8) = DERECHO
 //    CENTRO corto = INTRO / OK          CENTRO largo (800 ms) = ESC / volver
 // =====================================================================
+extern Compartido<bool> imuOk;                                                 // [TamagotchiAlphaV1] estado del MPU6050
 extern Compartido<bool> izqPulsado, centroPulsado, derPulsado;                 // apretado ahora mismo
 extern Compartido<uint8_t> izqPulsaciones, centroPulsaciones, derPulsaciones;   // cuentan pulsaciones
 extern Compartido<uint8_t> centroCortas, centroLargas;                         // cortas y largas del CENTRO
@@ -163,12 +166,19 @@ int construirMenuJuegos(const Mascota& mascota, OpcionMenu opciones[8]) {
     return n;
 }
 
+// [LDR] Regla de sueno segun ciclo dia/noche:
+//   - DIA:   no puede dormir salvo que tenga menos de 10 de energia (< 10)
+//   - NOCHE: puede irse a dormir cuando quiera si tiene menos de 90 de energia (< 90)
+static bool puedeDormirAhora(const Mascota& mascota) {
+    return Dibujo::esModoNoche() ? (mascota.obtenerEnergia() < 90) : (mascota.obtenerEnergia() < 10);
+}
+
 void dibujarMenuJuegos(PrestamoFrame& f, const Mascota& mascota, int cursor) {
     Dibujo::fondoMenu(f, "MENU JUEGOS");
 
     if (mascota.obtenerEstado() == EstadoMascota::MUERTO) {
-        Dibujo::textoCentrado(f, 64, "MASCOTA MUERTA!", Paleta::STAT_ROJO);
-        Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Paleta::TXT_GRIS);
+        Dibujo::textoCentrado(f, 64, "MASCOTA MUERTA!", Dibujo::colorStatRojo());
+        Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Dibujo::colorTextoGris());
         return;
     }
 
@@ -178,33 +188,33 @@ void dibujarMenuJuegos(PrestamoFrame& f, const Mascota& mascota, int cursor) {
     // Interfaz nueva de Javier: opciones centradas
     int y = 39;
     if (mascota.estaEnferma()) {
-        Dibujo::textoCentrado(f, y, "ENFERMA! CURALA", Paleta::STAT_ROJO); y += 12;
+        Dibujo::textoCentrado(f, y, "ENFERMA! CURALA", Dibujo::colorStatRojo()); y += 12;
     }
     for (int i = 0; i < n; ++i) {
         const char* texto = "";
-        Pixel color = Paleta::NEGRO;
+        Pixel color = Dibujo::colorTexto();
         switch (opciones[i]) {
-        case OpcionMenu::ENFERMERIA: texto = "ENFERMERIA";  color = Paleta::STAT_ROJO; break;
-        case OpcionMenu::MUY_SUCIA:  texto = "MUY SUCIA";   color = Paleta::STAT_SUC; break;
+        case OpcionMenu::ENFERMERIA: texto = "ENFERMERIA";  color = Dibujo::colorStatRojo(); break;
+        case OpcionMenu::MUY_SUCIA:  texto = "MUY SUCIA";   color = Dibujo::colorStatSuc(); break;
         case OpcionMenu::CORRER:     texto = "CORRER";      break;
         case OpcionMenu::TOQUES:     texto = "TOQUES";      break;
         case OpcionMenu::MEMORIA:    texto = "MEMORIA";     break;
         case OpcionMenu::PELOTA:     texto = "PELOTA";      break;
-        case OpcionMenu::COCINA:     texto = "COCINA";      color = Paleta::STAT_FEL; break;
-        case OpcionMenu::DUCHA:      texto = "DUCHA";       color = Paleta::STAT_ENE; break;
-        case OpcionMenu::DORMIR:     texto = "DORMIR";      color = Paleta::STAT_MORADO; break;   // [NUEVO]
+        case OpcionMenu::COCINA:     texto = "COCINA";      color = Dibujo::colorStatFel(); break;
+        case OpcionMenu::DUCHA:      texto = "DUCHA";       color = Dibujo::colorStatEne(); break;
+        case OpcionMenu::DORMIR:     texto = "DORMIR";      color = puedeDormirAhora(mascota) ? Dibujo::colorStatMorado() : Dibujo::colorTextoGris(); break;
         }
         if (i == cursor) {
-            grafico::rectanguloRelleno(f, 14, y - 2, 100, 11, Paleta::TITULO_BG);
-            grafico::rectanguloRelleno(f, 14, y + 7, 100, 2, Paleta::TITULO_SOMBRA);
-            grafico::texto(f, ">", 17, y, Paleta::TITULO_TXT, 1);
+            grafico::rectanguloRelleno(f, 14, y - 2, 100, 11, Dibujo::colorTituloBg());
+            grafico::rectanguloRelleno(f, 14, y + 7, 100, 2, Dibujo::colorTituloSombra());
+            grafico::texto(f, ">", 17, y, Dibujo::colorTituloTxt(), 1);
         }
         Dibujo::textoCentrado(f, y, texto, color);
         y += 11;
     }
 
-    Dibujo::textoCentrado(f, 126, "[I/D] MOVER [C] OK", Paleta::NEGRO);
-    Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Paleta::TXT_GRIS);
+    Dibujo::textoCentrado(f, 126, "[I/D] MOVER [C] OK", Dibujo::colorTexto());
+    Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Dibujo::colorTextoGris());
 }
 
 
@@ -230,12 +240,13 @@ const char* textoOpcionPrincipal(OpcionPrincipal o) {
 void dibujarHuevo(PrestamoFrame& f, int cx, int cy, int radioX, int radioY,
     uint8_t especie, int grietas, int desplX) {
     cx += desplX;
+    const Pixel colorCascara = Dibujo::esModoNoche() ? crearColor(186, 188, 196) : Paleta::CREMA;
     for (int dy = -radioY; dy <= radioY; ++dy) {
         // Un poco más estrecho por arriba, como un huevo de verdad
         float t = static_cast<float>(dy) / radioY;
         float ancho = radioX * std::sqrt(1.0f - t * t) * (dy < 0 ? (0.85f + 0.15f * (1.0f + t)) : 1.0f);
         int w = static_cast<int>(ancho + 0.5f);
-        grafico::rectanguloRelleno(f, cx - w, cy + dy, 2 * w + 1, 1, Paleta::CREMA);
+        grafico::rectanguloRelleno(f, cx - w, cy + dy, 2 * w + 1, 1, colorCascara);
         grafico::pixel(f, cx - w - 1, cy + dy, Paleta::NEGRO);
         grafico::pixel(f, cx + w + 1, cy + dy, Paleta::NEGRO);
     }
@@ -329,28 +340,29 @@ void dibujarPantallaControles(PrestamoFrame& f, OpcionMenu juego) {
         lineas[2] = "AL DESPERTAR SUBE";
         lineas[3] = "LA FELICIDAD";
         lineas[4] = "[C] DESPERTAR";
+        lineas[5] = "DIA:<10 NOCHE:<90";
         break;
     default:
         break;
     }
 
     Dibujo::fondoMenu(f, titulo);
-    grafico::texto(f, "CONTROLES:", 13, 38, Paleta::STAT_MORADO, 1);
+    grafico::texto(f, "CONTROLES:", 13, 38, Dibujo::colorStatMorado(), 1);
     for (int i = 0; i < 6; ++i) {
-        grafico::texto(f, lineas[i], 13, 52 + i * 11, Paleta::NEGRO, 1);
+        grafico::texto(f, lineas[i], 13, 52 + i * 11, Dibujo::colorTexto(), 1);
     }
-    Dibujo::textoCentrado(f, 124, "[C] EMPEZAR", Paleta::STAT_FEL);
-    Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Paleta::TXT_GRIS);
+    Dibujo::textoCentrado(f, 124, "[C] EMPEZAR", Dibujo::colorStatFel());
+    Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Dibujo::colorTextoGris());
 }
 
 // --- Pokédex: ver las especies y cambiar de personaje ---------------------
 // Color de cada categoría
 Pixel colorRareza(const char* r) {
     switch (r[0]) {
-    case 'E': return Paleta::STAT_ENE;      // ESPECIAL
-    case 'M': return Paleta::STAT_MORADO;   // MITICO
-    case 'L': return Paleta::STAT_COM;      // LEGENDARIO
-    default:  return Paleta::TXT_GRIS;      // COMUN
+    case 'E': return Dibujo::colorStatEne();      // ESPECIAL
+    case 'M': return Dibujo::colorStatMorado();   // MITICO
+    case 'L': return Dibujo::colorStatCom();      // LEGENDARIO
+    default:  return Dibujo::colorTextoGris();    // COMUN
     }
 }
 
@@ -364,10 +376,10 @@ void dibujarPokedex(PrestamoFrame& f, int cursor, uint32_t muertas) {   // muert
         int cx = 10 + col * 37, cy = 36 + fila * 30;
         bool conocida = Pokedex::estaDesbloqueada(static_cast<uint8_t>(e));
         if (e == cursor) {
-            grafico::rectanguloRelleno(f, cx, cy, 34, 28, Paleta::TITULO_BG);
-            grafico::rectangulo(f, cx, cy, 34, 28, Paleta::MARCO_BORDE);
+            grafico::rectanguloRelleno(f, cx, cy, 34, 28, Dibujo::colorTituloBg());
+            grafico::rectangulo(f, cx, cy, 34, 28, Dibujo::colorMarcoBorde());
         }
-        if (e == d.actual) grafico::rectangulo(f, cx + 1, cy + 1, 32, 26, Paleta::STAT_FEL);
+        if (e == d.actual) grafico::rectangulo(f, cx + 1, cy + 1, 32, 26, Dibujo::colorStatFel());
         bool muerta = conocida && (muertas & (1ul << e));
         Dibujo::mascota(f, static_cast<uint8_t>(e), muerta ? POSE_DORMIDA : POSE_DEFAULT,
             cx + 5, cy + 2, 24, false, !conocida);   // [UNIFICADO] reducido a 24 px para que quepa   // muerta: tumbada
@@ -379,9 +391,9 @@ void dibujarPokedex(PrestamoFrame& f, int cursor, uint32_t muertas) {   // muert
 
     const Especie& sel = Especies::obtener(static_cast<uint8_t>(cursor));
     bool conocida = Pokedex::estaDesbloqueada(static_cast<uint8_t>(cursor));
-    grafico::texto(f, conocida ? Pokedex::nombreDe(static_cast<uint8_t>(cursor)) : "???", 13, 98, Paleta::TITULO_TXT, 1);
+    grafico::texto(f, conocida ? Pokedex::nombreDe(static_cast<uint8_t>(cursor)) : "???", 13, 98, Dibujo::colorTituloTxt(), 1);
     std::snprintf(buf, sizeof(buf), "%d/%d", conseguidas, NUM_ESPECIES);
-    grafico::texto(f, buf, 115 - 6 * static_cast<int>(std::strlen(buf)), 98, Paleta::TXT_GRIS, 1);
+    grafico::texto(f, buf, 115 - 6 * static_cast<int>(std::strlen(buf)), 98, Dibujo::colorTextoGris(), 1);
     // [NUEVO] Si tiene nombre propio, debajo se ve la especie y la categoría
     if (conocida && Pokedex::tieneNombre(static_cast<uint8_t>(cursor)))
         std::snprintf(buf, sizeof(buf), "%s %s", sel.nombre, sel.rareza);
@@ -389,12 +401,12 @@ void dibujarPokedex(PrestamoFrame& f, int cursor, uint32_t muertas) {   // muert
         std::snprintf(buf, sizeof(buf), "%s", sel.rareza);
     grafico::texto(f, buf, 13, 108, colorRareza(sel.rareza), 1);
     bool muerta = conocida && (muertas & (1ul << cursor));
-    if (muerta)                  { Dibujo::textoCentrado(f, 118, "MUERTO", Paleta::STAT_ROJO);
-                                   Dibujo::textoCentrado(f, 127, "SALDRA EN UN HUEVO", Paleta::TXT_GRIS); }
-    else if (cursor == d.actual) Dibujo::textoCentrado(f, 122, "ES EL QUE TIENES", Paleta::STAT_FEL);
-    else if (conocida)           Dibujo::textoCentrado(f, 122, "[C] ELEGIR", Paleta::STAT_FEL);
-    else                         Dibujo::textoCentrado(f, 122, "POR DESCUBRIR...", Paleta::STAT_MORADO);
-    Dibujo::textoCentrado(f, 138, "[MANTEN C] SALIR", Paleta::TXT_GRIS);
+    if (muerta)                  { Dibujo::textoCentrado(f, 118, "MUERTO", Dibujo::colorStatRojo());
+                                   Dibujo::textoCentrado(f, 127, "SALDRA EN UN HUEVO", Dibujo::colorTextoGris()); }
+    else if (cursor == d.actual) Dibujo::textoCentrado(f, 122, "ES EL QUE TIENES", Dibujo::colorStatFel());
+    else if (conocida)           Dibujo::textoCentrado(f, 122, "[C] ELEGIR", Dibujo::colorStatFel());
+    else                         Dibujo::textoCentrado(f, 122, "POR DESCUBRIR...", Dibujo::colorStatMorado());
+    Dibujo::textoCentrado(f, 138, "[MANTEN C] SALIR", Dibujo::colorTextoGris());
 }
 
 // --- Huevo ---------------------------------------------------------------
@@ -404,16 +416,16 @@ void dibujarPantallaHuevo(PrestamoFrame& f, const Mascota& mascota, int tambaleo
     char buf[32];
 
     if (!d.tieneHuevo) {
-        Dibujo::textoCentrado(f, 38, "NO TIENES HUEVO", Paleta::STAT_ROJO);
-        Dibujo::textoCentrado(f, 54, "SALE CUANDO TU", Paleta::NEGRO);
-        Dibujo::textoCentrado(f, 64, "MASCOTA ESTA", Paleta::NEGRO);
-        Dibujo::textoCentrado(f, 74, "FELIZ Y COMIDA:", Paleta::NEGRO);
+        Dibujo::textoCentrado(f, 38, "NO TIENES HUEVO", Dibujo::colorStatRojo());
+        Dibujo::textoCentrado(f, 54, "SALE CUANDO TU", Dibujo::colorTexto());
+        Dibujo::textoCentrado(f, 64, "MASCOTA ESTA", Dibujo::colorTexto());
+        Dibujo::textoCentrado(f, 74, "FELIZ Y COMIDA:", Dibujo::colorTexto());
         std::snprintf(buf, sizeof(buf), "FEL: %d/75", mascota.obtenerFelicidad());
-        Dibujo::textoCentrado(f, 90, buf, Paleta::STAT_FEL);
+        Dibujo::textoCentrado(f, 90, buf, Dibujo::colorStatFel());
         std::snprintf(buf, sizeof(buf), "COM: %d/80", mascota.obtenerComida());
-        Dibujo::textoCentrado(f, 101, buf, Paleta::STAT_COM);
-        Dibujo::textoCentrado(f, 112, "SUC: MENOS DE 75", Paleta::STAT_SUC);
-        Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Paleta::TXT_GRIS);
+        Dibujo::textoCentrado(f, 101, buf, Dibujo::colorStatCom());
+        Dibujo::textoCentrado(f, 112, "SUC: MENOS DE 75", Dibujo::colorStatSuc());
+        Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Dibujo::colorTextoGris());
         return;
     }
 
@@ -422,22 +434,22 @@ void dibujarPantallaHuevo(PrestamoFrame& f, const Mascota& mascota, int tambaleo
     dibujarHuevo(f, 64, 66, 16, 22, d.especieHuevo, grietas, tambaleo);
 
     std::snprintf(buf, sizeof(buf), "PASOS: %u/%u", static_cast<unsigned>(d.pasosHuevo), static_cast<unsigned>(necesarios));
-    Dibujo::textoCentrado(f, 95, buf, Paleta::NEGRO, 1);
-    Dibujo::barraRetro(f, 16, 104, 96, 9, d.pasosHuevo, necesarios, Paleta::STAT_FEL);
-    Dibujo::textoCentrado(f, 117, "ANDA PARA ABRIRLO", Paleta::STAT_MORADO);
-    Dibujo::textoCentrado(f, 127, "[C] +1 PASO", Paleta::STAT_ENE);
-    Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Paleta::TXT_GRIS);
+    Dibujo::textoCentrado(f, 95, buf, Dibujo::colorTexto(), 1);
+    Dibujo::barraRetro(f, 16, 104, 96, 9, d.pasosHuevo, necesarios, Dibujo::colorStatFel());
+    Dibujo::textoCentrado(f, 117, imuOk.leer() ? "IMU OK: ANDA!" : "ANDA PARA ABRIRLO", Dibujo::colorStatMorado());
+    Dibujo::textoCentrado(f, 127, "[C] +1 PASO", Dibujo::colorStatEne());
+    Dibujo::textoCentrado(f, 138, "[MANTEN C] VOLVER", Dibujo::colorTextoGris());
 }
 
 void dibujarNacimiento(PrestamoFrame& f, uint8_t especie, bool repetida) {
     Dibujo::fondoMenu(f, "HA NACIDO!");
     const Especie& e = Especies::obtener(especie);
     Dibujo::mascota(f, especie, POSE_DEFAULT, 40, 36, 48);   // [UNIFICADO] a su tamano
-    Dibujo::textoCentrado(f, 88, e.nombre, Paleta::TITULO_TXT, 2);
+    Dibujo::textoCentrado(f, 88, e.nombre, Dibujo::colorTituloTxt(), 2);
     Dibujo::textoCentrado(f, 106, e.rareza, colorRareza(e.rareza), 1);
     Dibujo::textoCentrado(f, 118, repetida ? "HA VUELTO A NACER!" : "NUEVO EN POKEDEX!",
-        repetida ? Paleta::TXT_GRIS : Paleta::STAT_FEL, 1);
-    Dibujo::textoCentrado(f, 138, "[C] CONTINUAR", Paleta::TXT_GRIS);
+        repetida ? Dibujo::colorTextoGris() : Dibujo::colorStatFel(), 1);
+    Dibujo::textoCentrado(f, 138, "[C] CONTINUAR", Dibujo::colorTextoGris());
 }
 
 // --- [NUEVO] Poner nombre con los 3 botones --------------------------------
@@ -453,29 +465,29 @@ void dibujarPonerNombre(PrestamoFrame& f, uint8_t especie, const char* nombre, i
     char c[2] = { LETRAS_NOMBRE[letra], 0 };
     char a[2] = { LETRAS_NOMBRE[(letra + NUM_LETRAS_NOMBRE - 1) % NUM_LETRAS_NOMBRE], 0 };
     char b[2] = { LETRAS_NOMBRE[(letra + 1) % NUM_LETRAS_NOMBRE], 0 };
-    grafico::rectanguloRelleno(f, 51, 62, 26, 20, Paleta::TITULO_BG);
-    grafico::rectanguloRelleno(f, 51, 80, 26, 2, Paleta::TITULO_SOMBRA);
-    if (c[0] == '<') Dibujo::textoCentrado(f, 68, "BORRA", Paleta::STAT_ROJO);
-    else             grafico::texto(f, c, 59, 65, Paleta::TITULO_TXT, 2);
-    grafico::texto(f, a, 36, 69, Paleta::TXT_GRIS, 1);
-    grafico::texto(f, b, 87, 69, Paleta::TXT_GRIS, 1);
-    grafico::texto(f, "<", 22, 69, Paleta::STAT_ENE, 1);
-    grafico::texto(f, ">", 101, 69, Paleta::STAT_ENE, 1);
+    grafico::rectanguloRelleno(f, 51, 62, 26, 20, Dibujo::colorTituloBg());
+    grafico::rectanguloRelleno(f, 51, 80, 26, 2, Dibujo::colorTituloSombra());
+    if (c[0] == '<') Dibujo::textoCentrado(f, 68, "BORRA", Dibujo::colorStatRojo());
+    else             grafico::texto(f, c, 59, 65, Dibujo::colorTituloTxt(), 2);
+    grafico::texto(f, a, 36, 69, Dibujo::colorTextoGris(), 1);
+    grafico::texto(f, b, 87, 69, Dibujo::colorTextoGris(), 1);
+    grafico::texto(f, "<", 22, 69, Dibujo::colorStatEne(), 1);
+    grafico::texto(f, ">", 101, 69, Dibujo::colorStatEne(), 1);
 
     // Las 8 casillas del nombre
     for (int i = 0; i < MAX_LETRAS_NOMBRE; ++i) {
         int x = 17 + i * 12;
         bool actual = (i == pos);
-        grafico::rectanguloRelleno(f, x, 99, 9, 1, actual ? Paleta::STAT_ENE : Paleta::TXT_GRIS);
+        grafico::rectanguloRelleno(f, x, 99, 9, 1, actual ? Dibujo::colorStatEne() : Dibujo::colorTextoGris());
         char l[2] = { nombre[i], 0 };
-        if (i < pos) grafico::texto(f, l, x + 2, 90, Paleta::NEGRO, 1);
-        else if (actual && c[0] != '<' && (ahora / 300) % 2) grafico::texto(f, c, x + 2, 90, Paleta::STAT_ENE, 1);
+        if (i < pos) grafico::texto(f, l, x + 2, 90, Dibujo::colorTexto(), 1);
+        else if (actual && c[0] != '<' && (ahora / 300) % 2) grafico::texto(f, c, x + 2, 90, Dibujo::colorStatEne(), 1);
     }
 
-    Dibujo::textoCentrado(f, 106, "[I/D] LETRA", Paleta::NEGRO);
-    Dibujo::textoCentrado(f, 116, "[C] SIGUIENTE", Paleta::STAT_FEL);
-    Dibujo::textoCentrado(f, 126, "[MANTEN C]", Paleta::TXT_GRIS);
-    Dibujo::textoCentrado(f, 136, "TERMINAR", Paleta::TXT_GRIS);
+    Dibujo::textoCentrado(f, 106, "[I/D] LETRA", Dibujo::colorTexto());
+    Dibujo::textoCentrado(f, 116, "[C] SIGUIENTE", Dibujo::colorStatFel());
+    Dibujo::textoCentrado(f, 126, "[MANTEN C]", Dibujo::colorTextoGris());
+    Dibujo::textoCentrado(f, 136, "TERMINAR", Dibujo::colorTextoGris());
 }
 
 // Cartel encima de lo que haya en pantalla
@@ -514,7 +526,7 @@ uint16_t pasosDelSensor() {
 void dibujarComida(PrestamoFrame& f, int x, int y, TipoComida tipo) {
     int t = static_cast<int>(tipo);
     if (t < 0 || t >= 6) return;
-    grafico::dibujarSprite(f, SPRITE_COMIDA[t], x, y);
+    Dibujo::sprite(f, SPRITE_COMIDA[t], x, y);
 }
 
 // Igual que dibujarComida pero a un tamaño cualquiera en píxeles (p. ej. 12)
@@ -673,6 +685,7 @@ PoseMascota obtenerPoseInicio(const Mascota& m) {
 void dibujarPantallaInicio(PrestamoFrame& f, const Mascota& mascota,
     OpcionPrincipal opcion) {   // [NUEVO] opción marcada del menú principal
     Dibujo::fondoMenu(f, "TAMAGOTCHI V0.1");
+    Dibujo::iconoCiclo(f, 13, 38);   // [LDR] sol de dia / luna de noche
 
     // Mascota centrada (48x48 px) con corazones laterales (interfaz nueva de Javier)
     PoseMascota pose = obtenerPoseInicio(mascota);
@@ -682,18 +695,18 @@ void dibujarPantallaInicio(PrestamoFrame& f, const Mascota& mascota,
 
     char buf[32];
     std::snprintf(buf, sizeof(buf), "ESTADO: %s", mascota.obtenerNombreEstado());
-    Dibujo::textoCentrado(f, 102, buf, Paleta::STAT_MORADO);
+    Dibujo::textoCentrado(f, 102, buf, Dibujo::colorStatMorado());
 
     // [NUEVO] Nombre de la especie, aviso de huevo y menú principal (antes: "[INTRO] STATS / [ESC] SALIR")
-    Dibujo::textoCentrado(f, 38, Pokedex::nombreDe(Pokedex::datos().actual), Paleta::TITULO_TXT, 1);
+    Dibujo::textoCentrado(f, 38, Pokedex::nombreDe(Pokedex::datos().actual), Dibujo::colorTituloTxt(), 1);
     if (Pokedex::datos().tieneHuevo) {
         dibujarHuevo(f, 108, 44, 4, 6, Pokedex::datos().especieHuevo, 0, 0);
     }
     std::snprintf(buf, sizeof(buf), "< %s >", textoOpcionPrincipal(opcion));
-    grafico::rectanguloRelleno(f, 10, 117, 108, 13, Paleta::TITULO_BG);
-    grafico::rectanguloRelleno(f, 10, 128, 108, 2, Paleta::TITULO_SOMBRA);
-    Dibujo::textoCentrado(f, 120, buf, Paleta::TITULO_TXT, 1);
-    Dibujo::textoCentrado(f, 138, "[I/D] MENU [C] OK", Paleta::TXT_GRIS, 1);
+    grafico::rectanguloRelleno(f, 10, 117, 108, 13, Dibujo::colorTituloBg());
+    grafico::rectanguloRelleno(f, 10, 128, 108, 2, Dibujo::colorTituloSombra());
+    Dibujo::textoCentrado(f, 120, buf, Dibujo::colorTituloTxt(), 1);
+    Dibujo::textoCentrado(f, 138, "[I/D] MENU [C] OK", Dibujo::colorTextoGris(), 1);
 }
 
 void dibujarMenuEstadisticas(PrestamoFrame& f, const Mascota& mascota) {
@@ -701,10 +714,10 @@ void dibujarMenuEstadisticas(PrestamoFrame& f, const Mascota& mascota) {
     char buf[32];
 
     std::snprintf(buf, sizeof(buf), "EST: %s", mascota.obtenerNombreEstado());
-    Dibujo::textoCentrado(f, 38, buf, Paleta::STAT_MORADO);
+    Dibujo::textoCentrado(f, 38, buf, Dibujo::colorStatMorado());
 
     std::snprintf(buf, sizeof(buf), "PESO: %s KG", textoPeso(mascota.obtenerPeso(), 2).txt);  // [STM32] sin %f
-    Dibujo::textoCentrado(f, 49, buf, Paleta::NEGRO);
+    Dibujo::textoCentrado(f, 49, buf, Dibujo::colorTexto());
 
     // Bloque de barras redondeadas y transparentes centrado (x = 15..112)
     const int bx = 15;
@@ -712,37 +725,37 @@ void dibujarMenuEstadisticas(PrestamoFrame& f, const Mascota& mascota) {
     const int barraAncho = 56;
     const int numX = 95;
 
-    grafico::texto(f, "COM", bx, 62, Paleta::STAT_COM, 1);
-    Dibujo::barraRetro(f, barraX, 61, barraAncho, 8, mascota.obtenerComida(), 100, Paleta::STAT_COM);
+    grafico::texto(f, "COM", bx, 62, Dibujo::colorStatCom(), 1);
+    Dibujo::barraRetro(f, barraX, 61, barraAncho, 8, mascota.obtenerComida(), 100, Dibujo::colorStatCom());
     std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerComida());
-    grafico::texto(f, buf, numX, 62, Paleta::STAT_COM, 1);
+    grafico::texto(f, buf, numX, 62, Dibujo::colorStatCom(), 1);
 
-    grafico::texto(f, "FEL", bx, 73, Paleta::STAT_FEL, 1);
-    Dibujo::barraRetro(f, barraX, 72, barraAncho, 8, mascota.obtenerFelicidad(), 100, Paleta::STAT_FEL);
+    grafico::texto(f, "FEL", bx, 73, Dibujo::colorStatFel(), 1);
+    Dibujo::barraRetro(f, barraX, 72, barraAncho, 8, mascota.obtenerFelicidad(), 100, Dibujo::colorStatFel());
     std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerFelicidad());
-    grafico::texto(f, buf, numX, 73, Paleta::STAT_FEL, 1);
+    grafico::texto(f, buf, numX, 73, Dibujo::colorStatFel(), 1);
 
-    grafico::texto(f, "ENE", bx, 84, Paleta::STAT_ENE, 1);
-    Dibujo::barraRetro(f, barraX, 83, barraAncho, 8, mascota.obtenerEnergia(), 100, Paleta::STAT_ENE);
+    grafico::texto(f, "ENE", bx, 84, Dibujo::colorStatEne(), 1);
+    Dibujo::barraRetro(f, barraX, 83, barraAncho, 8, mascota.obtenerEnergia(), 100, Dibujo::colorStatEne());
     std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerEnergia());
-    grafico::texto(f, buf, numX, 84, Paleta::STAT_ENE, 1);
+    grafico::texto(f, buf, numX, 84, Dibujo::colorStatEne(), 1);
 
-    grafico::texto(f, "SUC", bx, 95, Paleta::STAT_SUC, 1);
-    Dibujo::barraRetro(f, barraX, 94, barraAncho, 8, mascota.obtenerSuciedad(), 100, Paleta::STAT_SUC);
+    grafico::texto(f, "SUC", bx, 95, Dibujo::colorStatSuc(), 1);
+    Dibujo::barraRetro(f, barraX, 94, barraAncho, 8, mascota.obtenerSuciedad(), 100, Dibujo::colorStatSuc());
     std::snprintf(buf, sizeof(buf), "%3d", mascota.obtenerSuciedad());
-    grafico::texto(f, buf, numX, 95, Paleta::STAT_SUC, 1);
+    grafico::texto(f, buf, numX, 95, Dibujo::colorStatSuc(), 1);
 
     std::snprintf(buf, sizeof(buf), "VENENOS: %d/%d", mascota.obtenerVenenos(), Mascota::VENENOS_MORTAL);
-    Dibujo::textoCentrado(f, 108, buf, Paleta::STAT_ROJO);
+    Dibujo::textoCentrado(f, 108, buf, Dibujo::colorStatRojo());
 
     // [STM32] Botones de la placa en vez de INTRO/ESC
     if (mascota.obtenerEstado() == EstadoMascota::MUERTO) {
-        Dibujo::textoCentrado(f, 123, "MASCOTA MUERTA!", Paleta::STAT_ROJO);
-        Dibujo::textoCentrado(f, 136, "[MANTEN C] INICIO", Paleta::TXT_GRIS);
+        Dibujo::textoCentrado(f, 123, "MASCOTA MUERTA!", Dibujo::colorStatRojo());
+        Dibujo::textoCentrado(f, 136, "[MANTEN C] INICIO", Dibujo::colorTextoGris());
     }
     else {
-        Dibujo::textoCentrado(f, 123, "[C] JUEGOS", Paleta::STAT_FEL);
-        Dibujo::textoCentrado(f, 136, "[MANTEN C] INICIO", Paleta::TXT_GRIS);
+        Dibujo::textoCentrado(f, 123, "[C] JUEGOS", Dibujo::colorStatFel());
+        Dibujo::textoCentrado(f, 136, "[MANTEN C] INICIO", Dibujo::colorTextoGris());
     }
 }
 
@@ -754,7 +767,7 @@ void dibujarPantallaDucha(PrestamoFrame& f, const Mascota& mascota, bool espuma)
     Dibujo::fondoMenu(f, "DUCHA");
 
     for (int x = 36; x <= 92; x += 14) {
-        grafico::rectanguloRelleno(f, x, 34, 2, 5, Paleta::AZUL);
+        grafico::rectanguloRelleno(f, x, 34, 2, 5, Dibujo::colorStatEne());
         grafico::rectanguloRelleno(f, x + 6, 40, 2, 4, Paleta::CIAN);
     }
 
@@ -770,15 +783,16 @@ void dibujarPantallaDucha(PrestamoFrame& f, const Mascota& mascota, bool espuma)
 
     char buf[32];
     std::snprintf(buf, sizeof(buf), "SUCIEDAD: %d/100", mascota.obtenerSuciedad());
-    grafico::texto(f, buf, 16, 95, Paleta::NEGRO, 1);
-    Dibujo::barra(f, 16, 104, 96, 8, mascota.obtenerSuciedad(), 100, Paleta::MARRON, Paleta::NEGRO);
+    grafico::texto(f, buf, 16, 95, Dibujo::colorTexto(), 1);
+    Dibujo::barra(f, 16, 104, 96, 8, mascota.obtenerSuciedad(), 100, Paleta::MARRON,
+        Dibujo::esModoNoche() ? Paleta::NOCHE_TXT_GRIS : Paleta::NEGRO);
 
     if (mascota.obtenerSuciedad() == 0) {
-        grafico::texto(f, "RELUCIENTE!", 20, 116, Paleta::VERDE_OSC, 1);
+        grafico::texto(f, "RELUCIENTE!", 20, 116, Dibujo::colorStatFel(), 1);
     }
 
-    grafico::texto(f, "[C] JABON -10", 12, 129, Paleta::AZUL, 1);
-    grafico::texto(f, "[MANTEN C] VOLVER", 12, 140, Paleta::GRIS_OSC, 1);
+    grafico::texto(f, "[C] JABON -10", 12, 129, Dibujo::colorStatEne(), 1);
+    grafico::texto(f, "[MANTEN C] VOLVER", 12, 140, Dibujo::colorTextoGris(), 1);
 }
 
 // =====================================================================
@@ -788,13 +802,13 @@ void dibujarPantallaDucha(PrestamoFrame& f, const Mascota& mascota, bool espuma)
 
 void dibujarJuegoCorrer(PrestamoFrame& f, const JuegoCorrer& juego,
     const Mascota& mascota, int frameAnim) {
-    grafico::rellenar(f, Paleta::CIAN);
     grafico::rectanguloRelleno(f, 0, 0, PANTALLA_ANCHO, 32, Paleta::NEGRO);
 
     const int offsetY = 74;
     const int sueloY = offsetY + JuegoCorrer::SUELO_Y;
-    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, 6, Paleta::VERDE);
-    grafico::rectanguloRelleno(f, 0, sueloY + 6, PANTALLA_ANCHO, PANTALLA_ALTO - (sueloY + 6), Paleta::MARRON);
+    Dibujo::cieloJuego(f, 32, sueloY, HAL_GetTick());   // [LDR] cian de dia, azul marino + luna/estrellas de noche
+    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, 6, Dibujo::colorCesped());
+    grafico::rectanguloRelleno(f, 0, sueloY + 6, PANTALLA_ANCHO, PANTALLA_ALTO - (sueloY + 6), Dibujo::colorTierra());
 
     char buf[32];
     std::snprintf(buf, sizeof(buf), "PTS:%u  %sKG", static_cast<unsigned>(juego.obtenerPuntuacion()), textoPeso(mascota.obtenerPeso(), 1).txt);
@@ -821,19 +835,19 @@ void dibujarJuegoCorrer(PrestamoFrame& f, const JuegoCorrer& juego,
     int ox = static_cast<int>(o.x);
     int oy = offsetY + static_cast<int>(o.y);
     // [NUEVO] Antes un rectángulo verde: ahora arbusto o pájaro que aletea
-    if (juego.obstaculoEsPajaro()) grafico::dibujarSprite(f, SPRITE_PAJARO[(frameAnim / 2) % 2], ox, oy);
-    else                           grafico::dibujarSprite(f, SPRITE_ARBUSTO[0], ox, oy);
+    if (juego.obstaculoEsPajaro()) Dibujo::sprite(f, SPRITE_PAJARO[(frameAnim / 2) % 2], ox, oy);
+    else                           Dibujo::sprite(f, SPRITE_ARBUSTO[0], ox, oy);
 }
 
 void dibujarJuegoCocina(PrestamoFrame& f, const JuegoCocina& cocina,
     const Mascota& mascota,
     bool modoDesobediente, int dirMov, int frameAnim) {
-    grafico::rellenar(f, Paleta::CREMA);
+    grafico::rellenar(f, Dibujo::colorPanel());
     grafico::rectanguloRelleno(f, 0, 0, PANTALLA_ANCHO, 36, Paleta::NEGRO);
 
     const int techoY = 38;
     const int sueloY = 142;
-    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, PANTALLA_ALTO - sueloY, Paleta::MARRON);
+    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, PANTALLA_ALTO - sueloY, Dibujo::colorTierra());
     grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, 2, Paleta::NEGRO);
 
     char buf[32];
@@ -908,52 +922,54 @@ void dibujarJuegoToques(PrestamoFrame& f, const JuegoToques& juego,
     const Mascota& mascota) {
     Dibujo::fondoMenu(f, "TOQUES");
     char buf[32];
+    const Pixel bordeBarra = Dibujo::esModoNoche() ? Paleta::NOCHE_TXT_GRIS : Paleta::NEGRO;
 
     std::snprintf(buf, sizeof(buf), "REC:%u  ENE:%d", static_cast<unsigned>(juego.obtenerRecord()), mascota.obtenerEnergia());
-    grafico::texto(f, buf, 12, 36, Paleta::MORADO, 1);
+    grafico::texto(f, buf, 12, 36, Dibujo::colorStatMorado(), 1);
 
     PoseMascota pose = POSE_REPOSO;
 
     switch (juego.obtenerFase()) {
     case FaseToques::PREPARADO:
-        grafico::texto(f, "PREPARADOS...", 24, 50, Paleta::NEGRO, 1);
+        grafico::texto(f, "PREPARADOS...", 24, 50, Dibujo::colorTexto(), 1);
         std::snprintf(buf, sizeof(buf), "%u", static_cast<unsigned>(juego.obtenerSegundosRestantes()));
-        grafico::texto(f, buf, 54, 64, Paleta::ROJO, 3);
-        grafico::texto(f, "PULSA [I] RAPIDO!", 14, 125, Paleta::AZUL, 1);
+        grafico::texto(f, buf, 54, 64, Dibujo::colorStatRojo(), 3);
+        grafico::texto(f, "PULSA [I] RAPIDO!", 14, 125, Dibujo::colorStatEne(), 1);
         break;
 
     case FaseToques::JUGANDO:
-        grafico::texto(f, "YA!", 52, 46, Paleta::VERDE_OSC, 2);
-        Dibujo::barra(f, 16, 60, 96, 8, juego.obtenerPorcentajeRestante(), 100, Paleta::VERDE, Paleta::NEGRO);
+        grafico::texto(f, "YA!", 52, 46, Dibujo::colorStatFel(), 2);
+        Dibujo::barra(f, 16, 60, 96, 8, juego.obtenerPorcentajeRestante(), 100, Paleta::VERDE, bordeBarra);
         std::snprintf(buf, sizeof(buf), "%u", static_cast<unsigned>(juego.obtenerToques()));
-        grafico::texto(f, buf, 52, 74, Paleta::ROJO, 3);
+        grafico::texto(f, buf, 52, 74, Dibujo::colorStatRojo(), 3);
         // Cada toque alterna POS9 y POS3 hacia la izquierda
         pose = (juego.obtenerToques() % 2 == 0) ? POSE_MOV_IZQ_1 : POSE_MOV_IZQ_2;
         break;
 
     case FaseToques::FIN:
-        grafico::texto(f, "TIEMPO!", 34, 46, Paleta::ROJO, 2);
+        grafico::texto(f, "TIEMPO!", 34, 46, Dibujo::colorStatRojo(), 2);
         std::snprintf(buf, sizeof(buf), "TOQUES: %u", static_cast<unsigned>(juego.obtenerToques()));
-        grafico::texto(f, buf, 24, 66, Paleta::NEGRO, 1);
+        grafico::texto(f, buf, 24, 66, Dibujo::colorTexto(), 1);
         if (juego.esNuevoRecord()) {
             grafico::texto(f, "NUEVO RECORD!", 20, 78, Paleta::NARANJA, 1);
         }
         std::snprintf(buf, sizeof(buf), "FEL:%d  ENE:-%d",
             juego.obtenerFelicidadGanada(), juego.obtenerEnergiaGastada());
-        grafico::texto(f, buf, 18, 124, Paleta::VERDE_OSC, 1);
+        grafico::texto(f, buf, 18, 124, Dibujo::colorStatFel(), 1);
         break;
     }
 
     Dibujo::mascota(f, especieActual(), pose, 52, 95, TAM_MASCOTA_JUEGO);
-    Dibujo::textoCentrado(f, 138, "[MANTEN C] SALIR", Paleta::TXT_GRIS);
+    Dibujo::textoCentrado(f, 138, "[MANTEN C] SALIR", Dibujo::colorTextoGris());
 }
 
 void dibujarJuegoSecuencia(PrestamoFrame& f, const JuegoSecuencia& juego) {
     Dibujo::fondoMenu(f, "MEMORIA");
     char buf[32];
+    const Pixel bordeBarra = Dibujo::esModoNoche() ? Paleta::NOCHE_TXT_GRIS : Paleta::NEGRO;
 
     std::snprintf(buf, sizeof(buf), "RONDA:%u REC:%u", static_cast<unsigned>(juego.obtenerPuntuacion() + 1), static_cast<unsigned>(juego.obtenerRecord()));
-    grafico::texto(f, buf, 12, 36, Paleta::MORADO, 1);
+    grafico::texto(f, buf, 12, 36, Dibujo::colorStatMorado(), 1);
 
     // Tres botones de colores: Izquierdo (Rojo), Centro (Amarillo), Derecho (Azul)
     const Boton botones[3] = { Boton::IZQUIERDO, Boton::CENTRO, Boton::DERECHO };
@@ -972,34 +988,34 @@ void dibujarJuegoSecuencia(PrestamoFrame& f, const JuegoSecuencia& juego) {
 
     switch (juego.obtenerFase()) {
     case FaseSecuencia::MOSTRANDO:
-        grafico::texto(f, "OBSERVA SECUENCIA", 16, 100, Paleta::NEGRO, 1);
+        grafico::texto(f, "OBSERVA SECUENCIA", 16, 100, Dibujo::colorTexto(), 1);
         break;
 
     case FaseSecuencia::TU_TURNO:
         std::snprintf(buf, sizeof(buf), "TURNO: %u/%u", static_cast<unsigned>(juego.obtenerPasoActual()), static_cast<unsigned>(juego.obtenerLongitud()));
-        grafico::texto(f, buf, 16, 98, Paleta::VERDE_OSC, 1);
-        Dibujo::barra(f, 16, 110, 96, 8, juego.obtenerPorcentajeTiempoTurno(), 100, Paleta::AZUL, Paleta::NEGRO);
+        grafico::texto(f, buf, 16, 98, Dibujo::colorStatFel(), 1);
+        Dibujo::barra(f, 16, 110, 96, 8, juego.obtenerPorcentajeTiempoTurno(), 100, Paleta::AZUL, bordeBarra);
         break;
 
     case FaseSecuencia::ACIERTO:
-        grafico::texto(f, "BIEN!", 36, 102, Paleta::VERDE_OSC, 2);
+        grafico::texto(f, "BIEN!", 36, 102, Dibujo::colorStatFel(), 2);
         break;
 
     case FaseSecuencia::FALLO:
         if (juego.obtenerBotonEsperado() != Boton::NINGUNO) {
             std::snprintf(buf, sizeof(buf), "FALLO! ERA: %c",
                 JuegoSecuencia::letraBoton(juego.obtenerBotonEsperado()));
-            grafico::texto(f, buf, 14, 98, Paleta::ROJO, 1);
+            grafico::texto(f, buf, 14, 98, Dibujo::colorStatRojo(), 1);
         }
         else {
-            grafico::texto(f, "MAX COMPLETADA!", 14, 98, Paleta::VERDE_OSC, 1);
+            grafico::texto(f, "MAX COMPLETADA!", 14, 98, Dibujo::colorStatFel(), 1);
         }
         std::snprintf(buf, sizeof(buf), "PUNTOS: %u", static_cast<unsigned>(juego.obtenerPuntuacion()));
-        grafico::texto(f, buf, 14, 112, Paleta::NEGRO, 1);
+        grafico::texto(f, buf, 14, 112, Dibujo::colorTexto(), 1);
         break;
     }
 
-    Dibujo::textoCentrado(f, 138, "[MANTEN C] SALIR", Paleta::TXT_GRIS);
+    Dibujo::textoCentrado(f, 138, "[MANTEN C] SALIR", Dibujo::colorTextoGris());
 }
 
 void dibujarJuegoEnfermeria(PrestamoFrame& f, const JuegoEnfermeria& juego, const Mascota& mascota) {
@@ -1007,14 +1023,14 @@ void dibujarJuegoEnfermeria(PrestamoFrame& f, const JuegoEnfermeria& juego, cons
     char buf[32];
 
     std::snprintf(buf, sizeof(buf), "DOSIS PEND: %d", mascota.obtenerDosisPendientes());
-    grafico::texto(f, buf, 12, 35, Paleta::ROJO, 1);
+    grafico::texto(f, buf, 12, 35, Dibujo::colorStatRojo(), 1);
 
     // Historial de 5 intentos
     const IntentoFormula* hist = juego.obtenerHistorial();
     for (uint8_t n = 0; n < JuegoEnfermeria::MAX_INTENTOS; ++n) {
         int y = 46 + n * 12;
         std::snprintf(buf, sizeof(buf), "%u:", static_cast<unsigned>(n + 1));
-        grafico::texto(f, buf, 12, y + 2, Paleta::NEGRO, 1);
+        grafico::texto(f, buf, 12, y + 2, Dibujo::colorTexto(), 1);
 
         for (uint8_t fr = 0; fr < JuegoEnfermeria::NUM_FRASCOS; ++fr) {
             int fx = 26 + fr * 18;
@@ -1030,7 +1046,7 @@ void dibujarJuegoEnfermeria(PrestamoFrame& f, const JuegoEnfermeria& juego, cons
                 grafico::texto(f, l, fx + 5, y + 2, Paleta::NEGRO, 1);
             }
             else {
-                grafico::rectangulo(f, fx, y, 14, 10, Paleta::GRIS_CLARO);
+                grafico::rectangulo(f, fx, y, 14, 10, Dibujo::esModoNoche() ? Paleta::NOCHE_MARCO_LUZ : Paleta::GRIS_CLARO);
             }
         }
     }
@@ -1057,16 +1073,16 @@ void dibujarJuegoEnfermeria(PrestamoFrame& f, const JuegoEnfermeria& juego, cons
         grafico::texto(f, "MIX", 92, yProp + 4, Paleta::BLANCO, 1);
 
         if (cur < JuegoEnfermeria::NUM_FRASCOS) {
-            grafico::texto(f, JuegoEnfermeria::nombreIngrediente(prop[cur]), 12, 129, Paleta::MORADO, 1);
+            grafico::texto(f, JuegoEnfermeria::nombreIngrediente(prop[cur]), 12, 129, Dibujo::colorStatMorado(), 1);
         }
         else {
-            grafico::texto(f, "PROBAR FORMULA", 12, 129, Paleta::VERDE_OSC, 1);
+            grafico::texto(f, "PROBAR FORMULA", 12, 129, Dibujo::colorStatFel(), 1);
         }
-        grafico::texto(f, "V:OK AM:OTRO R:NO", 12, 140, Paleta::GRIS_OSC, 1);
+        grafico::texto(f, "V:OK AM:OTRO R:NO", 12, 140, Dibujo::colorTextoGris(), 1);
     }
     else if (juego.haCurado()) {
-        grafico::texto(f, "MEDICINA LISTA!", 14, 114, Paleta::VERDE_OSC, 1);
-        grafico::texto(f, "DOSIS APLICADA", 14, 128, Paleta::AZUL, 1);
+        grafico::texto(f, "MEDICINA LISTA!", 14, 114, Dibujo::colorStatFel(), 1);
+        grafico::texto(f, "DOSIS APLICADA", 14, 128, Dibujo::colorStatEne(), 1);
     }
     else {
         const uint8_t* sol = juego.obtenerFormula();
@@ -1074,20 +1090,20 @@ void dibujarJuegoEnfermeria(PrestamoFrame& f, const JuegoEnfermeria& juego, cons
             JuegoEnfermeria::letraIngrediente(sol[0]),
             JuegoEnfermeria::letraIngrediente(sol[1]),
             JuegoEnfermeria::letraIngrediente(sol[2]));
-        grafico::texto(f, buf, 12, 118, Paleta::ROJO, 1);
+        grafico::texto(f, buf, 12, 118, Dibujo::colorStatRojo(), 1);
     }
 }
 
 void dibujarJuegoPelota(PrestamoFrame& f, const JuegoPelota& juego,
     const Mascota& mascota,
     int dirMov, int frameAnim) {
-    grafico::rellenar(f, Paleta::CIAN);
     grafico::rectanguloRelleno(f, 0, 0, PANTALLA_ANCHO, 28, Paleta::NEGRO);
 
     const int techoY = 30;
     const int sueloY = 142;
-    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, PANTALLA_ALTO - sueloY, Paleta::VERDE);
-    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, 2, Paleta::VERDE_OSC);
+    Dibujo::cieloJuego(f, 28, sueloY, HAL_GetTick());   // [LDR] cian de dia, azul marino + luna/estrellas de noche
+    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, PANTALLA_ALTO - sueloY, Dibujo::colorCesped());
+    grafico::rectanguloRelleno(f, 0, sueloY, PANTALLA_ANCHO, 2, Dibujo::colorCespedOsc());
 
     char buf[32];
     std::snprintf(buf, sizeof(buf), "TOQ:%u REC:%u", static_cast<unsigned>(juego.obtenerPuntuacion()), static_cast<unsigned>(juego.obtenerRecord()));
@@ -1101,7 +1117,7 @@ void dibujarJuegoPelota(PrestamoFrame& f, const JuegoPelota& juego,
     int px = static_cast<int>(juego.obtenerPelotaX());
     int py = techoY + static_cast<int>(juego.obtenerPelotaY() * escalaY);
     // [NUEVO] Balón de fútbol redondo (gira: cambia de dibujo según se mueve)
-    grafico::dibujarSprite(f, SPRITE_BALON[((px + py) / 6) % 2], px - 2, py - 2);
+    Dibujo::sprite(f, SPRITE_BALON[((px + py) / 6) % 2], px - 2, py - 2);
 
     // Quieto = POS1 (reposo). Movimiento lateral = POS9/POS3 (espejo si va a la derecha)
     PoseMascota pose = POSE_REPOSO;
@@ -1117,16 +1133,16 @@ void dibujarJuegoPelota(PrestamoFrame& f, const JuegoPelota& juego,
 
 
 // =====================================================================
-//  [NUEVO] DORMIR: habitación de noche, cama, ventana con luna y estrellas
+//  [NUEVO] DORMIR: habitación, cama, ventana dinamica (sol de dia / luna de noche)
 // =====================================================================
 void dibujarJuegoDormir(PrestamoFrame& f, const Mascota& mascota,
     uint32_t ahora, int energiaGanada) {
     // Pared y suelo
-    grafico::rellenar(f, Paleta::MORADO);
+    grafico::rellenar(f, Dibujo::esModoNoche() ? Paleta::NOCHE_MARCO_MEDIO : Paleta::MORADO);
     for (int y = 30; y < 140; y += 8)                 // rayas del papel pintado
         for (int x = (y / 8) % 2 * 4; x < 128; x += 8)
-            grafico::pixel(f, x, y, Paleta::AZUL);
-    grafico::rectanguloRelleno(f, 0, 140, 128, 20, Paleta::MARRON);
+            grafico::pixel(f, x, y, Dibujo::esModoNoche() ? Paleta::NOCHE_MARCO_OSC : Paleta::AZUL);
+    grafico::rectanguloRelleno(f, 0, 140, 128, 20, Dibujo::colorTierra());
     grafico::rectanguloRelleno(f, 0, 140, 128, 1, Paleta::NEGRO);
 
     // HUD
@@ -1141,27 +1157,34 @@ void dibujarJuegoDormir(PrestamoFrame& f, const Mascota& mascota,
     std::snprintf(buf, sizeof(buf), "%d", ene);
     grafico::texto(f, buf, 102, 15, Paleta::BLANCO, 1);
 
-    // Ventana: cielo, estrellas que titilan y luna
+    // Ventana: si es de noche -> cielo azul marino + estrellas + luna; si es de dia -> cielo azul claro + sol
     const int vx = 70, vy = 36, vw = 48, vh = 44;
     grafico::rectanguloRelleno(f, vx - 3, vy - 3, vw + 6, vh + 6, Paleta::MARRON);
-    grafico::rectanguloRelleno(f, vx, vy, vw, vh, Paleta::NEGRO);
-    static const uint8_t ESTRELLAS[10][2] = {
-        {4,5},{14,30},{22,8},{40,4},{8,38},{30,22},{43,34},{18,18},{36,14},{26,38} };
-    for (int i = 0; i < 10; ++i) {
-        int sx = vx + ESTRELLAS[i][0], sy = vy + ESTRELLAS[i][1];
-        int brillo = static_cast<int>((ahora / 250 + i * 3) % 6);
-        Pixel c = (brillo == 0) ? Paleta::AMARILLO : Paleta::BLANCO;
-        if (brillo == 5) continue;                       // se apaga un momento
-        grafico::pixel(f, sx, sy, c);
-        if (brillo == 0 || i % 4 == 0) {                 // destello en cruz
-            grafico::pixel(f, sx - 1, sy, c); grafico::pixel(f, sx + 1, sy, c);
-            grafico::pixel(f, sx, sy - 1, c); grafico::pixel(f, sx, sy + 1, c);
+    if (Dibujo::esModoNoche()) {
+        grafico::rectanguloRelleno(f, vx, vy, vw, vh, Paleta::NOCHE_CIELO);
+        static const uint8_t ESTRELLAS[10][2] = {
+            {4,5},{14,30},{22,8},{40,4},{8,38},{30,22},{43,34},{18,18},{36,14},{26,38} };
+        for (int i = 0; i < 10; ++i) {
+            int sx = vx + ESTRELLAS[i][0], sy = vy + ESTRELLAS[i][1];
+            int brillo = static_cast<int>((ahora / 250 + i * 3) % 6);
+            Pixel c = (brillo == 0) ? Paleta::AMARILLO : Paleta::BLANCO;
+            if (brillo == 5) continue;                       // se apaga un momento
+            grafico::pixel(f, sx, sy, c);
+            if (brillo == 0 || i % 4 == 0) {                 // destello en cruz
+                grafico::pixel(f, sx - 1, sy, c); grafico::pixel(f, sx + 1, sy, c);
+                grafico::pixel(f, sx, sy - 1, c); grafico::pixel(f, sx, sy + 1, c);
+            }
         }
+        grafico::circuloRelleno(f, vx + 33, vy + 14, 8, Paleta::AMARILLO);   // luna creciente
+        grafico::circuloRelleno(f, vx + 37, vy + 11, 7, Paleta::NOCHE_CIELO);
+        grafico::pixel(f, vx + 27, vy + 16, Paleta::NARANJA);                // cráteres
+        grafico::pixel(f, vx + 29, vy + 19, Paleta::NARANJA);
     }
-    grafico::circuloRelleno(f, vx + 33, vy + 14, 8, Paleta::AMARILLO);   // luna creciente
-    grafico::circuloRelleno(f, vx + 37, vy + 11, 7, Paleta::NEGRO);
-    grafico::pixel(f, vx + 27, vy + 16, Paleta::NARANJA);          // cráteres
-    grafico::pixel(f, vx + 29, vy + 19, Paleta::NARANJA);
+    else {
+        grafico::rectanguloRelleno(f, vx, vy, vw, vh, Paleta::CIAN);
+        grafico::circuloRelleno(f, vx + 34, vy + 13, 7, Paleta::AMARILLO);   // sol de dia
+        grafico::circulo(f, vx + 34, vy + 13, 8, Paleta::NARANJA);
+    }
     // Marco en cruz y cortinas
     grafico::rectanguloRelleno(f, vx + vw / 2 - 1, vy, 2, vh, Paleta::MARRON);
     grafico::rectanguloRelleno(f, vx, vy + vh / 2 - 1, vw, 2, Paleta::MARRON);
@@ -1247,6 +1270,7 @@ static int cursorPokedex = 0;                      // [NUEVO]
 static uint8_t especieNacida = SIN_ESPECIE;        // [NUEVO]
 static bool nacidaRepetida = false;
 static uint32_t ultimoTambaleo = 0;                // [UNIFICADO] cuando empezo a tambalearse el huevo
+static bool ultimoModoNoche = false;               // [LDR] ultimo estado dia/noche aplicado a la UI
 
 // [NUEVO] Cambia de personaje: guarda las estadísticas del actual y saca las del nuevo
 static void cambiarPersonaje(uint8_t nueva) {
@@ -1326,6 +1350,7 @@ static bool comprobarHuevo() {
         conseguido = Pokedex::comprobarHuevo(miMascota, especiesVivas());
     }
     if (conseguido) {
+        vibrar(250);
         dibujarCartel(Dibujo::frame(), "HAS CONSEGUIDO", "UN HUEVO!", Paleta::STAT_MORADO);
         Dibujo::mostrar();
         esperarConVentana(1800);
@@ -1337,6 +1362,7 @@ static bool comprobarHuevo() {
 // [NUEVO] Al nacer: si esa especie había muerto, vuelve a la vida desde cero.
 // Si tu mascota actual está muerta, pasas a jugar con la que acaba de nacer.
 static void alNacer(uint8_t nace, bool repetida) {
+    vibrar(300);
     especieNacida = nace;
     nacidaRepetida = repetida;
     if (repetida) mascotaDe(nace) = Mascota(6.5f, 100, 50, 40, 50);
@@ -1349,6 +1375,11 @@ extern "C" void App_Iniciar(void) {
     // [NUEVO] Pokédex: carga la partida de la flash y el personaje elegido
     Pokedex::iniciar();
     for (int e = 0; e < NUM_ESPECIES; ++e) otrasMascotas[e] = Mascota(6.5f, 100, 50, 40, 50);
+
+    // [LDR] Arranca directamente en modo dia o noche segun la luz actual del sensor
+    ultimoModoNoche = ldrEsNoche();
+    Dibujo::fijarModoNoche(ultimoModoNoche);
+    pantallaFijarRetroiluminacion(ultimoModoNoche ? 75 : 100);
 
     ultimoFotograma = HAL_GetTick();
     estadoActual = EstadoApp::PANTALLA_INICIO;
@@ -1364,6 +1395,9 @@ extern "C" void App_Iniciar(void) {
 // [UNIFICADO] Un fotograma del juego: lee los botones, avanza lo que toque segun el tiempo que ha pasado,
 // dibuja y vuelve. loop() de juego.cpp lo llama una y otra vez (antes era el cuerpo de un while infinito).
 extern "C" void App_Fotograma(void) {
+    // [LDR] Muestrea la luz ambiental de forma no bloqueante (cada 150 ms)
+    ldrActualizar();
+
     // [UNIFICADO] Mientras se ve un cartel no se hace nada (ver esperarConVentana)
     if (enPausa) {
         if (static_cast<int32_t>(HAL_GetTick() - finPausa) < 0) {
@@ -1381,6 +1415,15 @@ extern "C" void App_Fotograma(void) {
     dtMs = msDesdeUltimaVez(ultimoFotograma);
     leerBotones();
 
+    // [LDR] Si cambio el ciclo dia <-> noche, actualiza la interfaz y fuerza redibujo inmediato
+    const bool nocheAhora = ldrEsNoche();
+    if (nocheAhora != ultimoModoNoche) {
+        ultimoModoNoche = nocheAhora;
+        Dibujo::fijarModoNoche(nocheAhora);
+        pantallaFijarRetroiluminacion(nocheAhora ? 75 : 100);
+        necesitaRedibujar = true;
+    }
+
     // [NUEVO] Efectos de los venenos de la cocina (van bajando la energía poco a poco)
     Efectos::actualizar(miMascota, HAL_GetTick());
 
@@ -1390,7 +1433,10 @@ extern "C" void App_Fotograma(void) {
         bool repetida = Pokedex::estaDesbloqueada(e);
         uint8_t nace = Pokedex::sumarPasos(pasos);
         if (nace != SIN_ESPECIE) alNacer(nace, repetida);
-        if (estadoActual == EstadoApp::HUEVO) necesitaRedibujar = true;
+        if (estadoActual == EstadoApp::HUEVO) {
+            ultimoTambaleo = HAL_GetTick();
+            necesitaRedibujar = true;
+        }
     }
     // Si ha nacido algo, se enseña en cuanto estemos en un menú (no a mitad de un juego)
     if (especieNacida != SIN_ESPECIE &&
@@ -1505,7 +1551,23 @@ extern "C" void App_Fotograma(void) {
             if (pulsoCorrer && miMascota.obtenerSuciedad() < 90 && !miMascota.estaEnferma()) elegido = OpcionMenu::CORRER;
             else if (pulsoC && miMascota.obtenerComida() < 100) elegido = OpcionMenu::COCINA;
             else if (pulsoD) elegido = OpcionMenu::DUCHA;
-            else if (pulsoIntro && elegida == OpcionMenu::DORMIR) elegido = OpcionMenu::DORMIR;   // [NUEVO]
+            else if (pulsoIntro && elegida == OpcionMenu::DORMIR) {
+                if (puedeDormirAhora(miMascota)) {
+                    elegido = OpcionMenu::DORMIR;
+                }
+                else {
+                    dibujarMenuJuegos(Dibujo::frame(), miMascota, cursorMenu);
+                    if (Dibujo::esModoNoche()) {
+                        dibujarCartel(Dibujo::frame(), "NO TIENE SUENO!", "SOLO SI ENE<90", Paleta::AZUL_NOCHE);
+                    }
+                    else {
+                        dibujarCartel(Dibujo::frame(), "ES DE DIA!", "SOLO SI ENE<10", Paleta::AZUL_NOCHE);
+                    }
+                    Dibujo::mostrar();
+                    esperarConVentana(1500);
+                    necesitaRedibujar = true;
+                }
+            }
             else if (pulsoT && !miMascota.estaEnferma()) elegido = OpcionMenu::TOQUES;
             else if (pulsoM && !miMascota.estaEnferma()) elegido = OpcionMenu::MEMORIA;
             else if (pulsoE && miMascota.estaEnferma()) elegido = OpcionMenu::ENFERMERIA;
@@ -1527,7 +1589,22 @@ extern "C" void App_Fotograma(void) {
             necesitaRedibujar = false;
         }
         if (pulsoIntro) {
-            empezarJuego(juegoPendiente);
+            if (juegoPendiente == OpcionMenu::DORMIR && !puedeDormirAhora(miMascota)) {
+                dibujarPantallaControles(Dibujo::frame(), juegoPendiente);
+                if (Dibujo::esModoNoche()) {
+                    dibujarCartel(Dibujo::frame(), "NO TIENE SUENO!", "SOLO SI ENE<90", Paleta::AZUL_NOCHE);
+                }
+                else {
+                    dibujarCartel(Dibujo::frame(), "ES DE DIA!", "SOLO SI ENE<10", Paleta::AZUL_NOCHE);
+                }
+                Dibujo::mostrar();
+                esperarConVentana(1500);
+                estadoActual = EstadoApp::MENU_JUEGOS;
+                necesitaRedibujar = true;
+            }
+            else {
+                empezarJuego(juegoPendiente);
+            }
         }
         else if (pulsoEsc) {
             estadoActual = EstadoApp::MENU_JUEGOS;
