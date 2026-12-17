@@ -8,6 +8,7 @@
 #include "botones.hpp"
 #include "haptica.hpp"
 #include "imu.hpp"
+#include "ldr.hpp"
 #include "pantalla.hpp"
 
 // NO TOCAR INICIO
@@ -87,6 +88,12 @@ int main()
 
     // IMU: solo se prepara, no mide hasta que se llama a imuArrancar()
     if (imuIniciar() != STATUS_OK)
+        {
+        Error_Handler();
+        }
+
+    // Sensor de luz LDR (PA1 / ADC1_IN1) para ciclo dia/noche
+    if (ldrIniciar() != STATUS_OK)
         {
         Error_Handler();
         }
