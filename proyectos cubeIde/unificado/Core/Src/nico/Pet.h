@@ -40,6 +40,8 @@ public:
     void cambiarComida(int cantidad,bool modoDesobediente = false);
     // [NUEVO] Al terminar un minijuego de botones: sube felicidad y gasta energía
     void registrarJuego(int felicidadGanada, int energiaGastada);
+    // [NUEVO] Laberinto IMU: +1 felicidad/paso, -0.5 energia/paso, misma regeneracion por comida que Correr
+    int registrarLaberinto(int pasos);
     // [NUEVO] Enfermedad
     void registrarVeneno();         // se llama sola desde cambiarComida() con cantidad negativa
     void aplicarMedicina();         // una dosis (al resolver el puzzle de la enfermería)

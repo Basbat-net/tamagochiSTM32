@@ -153,6 +153,33 @@ void Mascota::registrarJuego(int felicidadGanada, int energiaGastada) {
     actualizarEstado();
 }
 
+// [NUEVO] Laberinto con IMU:
+//   - +1 punto de felicidad por paso
+//   - -0.5 puntos de energia por paso
+//   - Regeneracion de energia igual que JuegoCorrer (1 comida -> 1 energia hasta recuperar lo gastado)
+int Mascota::registrarLaberinto(int pasos) {
+    if (estado == EstadoMascota::MUERTO || pasos <= 0) return 0;
+
+    felicidad += pasos;
+    if (felicidad > 100) felicidad = 100;
+
+    int energiaGastada = pasos / 2;
+    energia -= energiaGastada;
+    if (energia < 0) energia = 0;
+
+    int energiaRecuperar = energiaGastada;
+    int regenerada = 0;
+    while (energiaRecuperar > 0 && energia < 100 && comida > 0) {
+        comida -= 1;
+        energia += 1;
+        energiaRecuperar--;
+        regenerada++;
+    }
+
+    actualizarEstado();
+    return regenerada;
+}
+
 // [NUEVO] Enfermedad ------------------------------------------------------
 void Mascota::registrarVeneno() {
     if (estado == EstadoMascota::MUERTO) return;
