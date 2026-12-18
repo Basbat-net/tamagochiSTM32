@@ -108,12 +108,12 @@ void FiltroOrientacion::actualizar(const MuestraFisicaImu &muestra, float dtSegu
 
 // Una vez más, valores calibrados a ojimetro para los valores de los pasos, no creo que sea excesivamente importante tenerlos
 // perfectos dado la naturaleza de los jueguitos pero estos approx funcionan
-static constexpr float UMBRAL_MINIMO_G = 0.10f;          // por debajo de esto no se cuenta nada, sea ruido o movimientos suaves
-static constexpr float FRACCION_DE_ENVOLVENTE = 0.5f;    // el umbral es la mitad del pico reciente
-static constexpr float DECAIMIENTO_ENVOLVENTE = 0.98f;   // por muestra: a 50 Hz el pico se reduce a la mitad en ~0.7 s
-static constexpr uint32_t INTERVALO_MINIMO_MS = 250;     // dos pasos no pueden estar mas cerca
-static constexpr uint32_t INTERVALO_MAXIMO_MS = 2000;    // si pasa mas tiempo, ya no es una racha de pasos
-static constexpr uint8_t PASOS_SEGUIDOS_PARA_CAMINAR = 4;
+static constexpr float UMBRAL_MINIMO_G = 0.12f;          // por debajo de esto no se cuenta nada (reposo ~0.01 g)
+static constexpr float FRACCION_DE_ENVOLVENTE = 0.45f;   // el umbral es una fraccion del pico reciente
+static constexpr float DECAIMIENTO_ENVOLVENTE = 0.96f;   // decae rapido para detectar pasos suaves tras uno fuerte
+static constexpr uint32_t INTERVALO_MINIMO_MS = 280;     // dos pasos no pueden estar mas cerca (~3.5 pasos/s max)
+static constexpr uint32_t INTERVALO_MAXIMO_MS = 2500;    // si pasa mas tiempo, empieza nueva racha
+static constexpr uint8_t PASOS_SEGUIDOS_PARA_CAMINAR = 1; // cuenta desde el primer paso real (vital para el laberinto)
 
 // El "constructor" de la clase, pone todo a 0 y ya no tiene más
 void DetectorPasos::iniciar()
@@ -131,6 +131,8 @@ void DetectorPasos::iniciar()
     hayUltimoPaso = false;
     pasosSeguidos = 0;
     caminando = false;
+    gravedadBase = 1.0f;
+    gravedadLista = false;
     }
 
 // explicativo
@@ -142,9 +144,19 @@ void DetectorPasos::reiniciarPasos()
 // La función que como tal hace la funcionalidad
 void DetectorPasos::actualizar(const MuestraFisicaImu &muestra, uint32_t tiempoMs)
     {
-    // El primer paso mide por magnitud. En reposo, la magnitud de todos los ejes debería ser 1g, asi que todo lo demas es valor - 1g
-	float magnitud = sqrtf(muestra.acelX * muestra.acelX + muestra.acelY * muestra.acelY + muestra.acelZ * muestra.acelZ);
-    float exceso = magnitud - 1.0f;
+    // Magnitud total del acelerometro. Se resta una linea base lenta (gravedadBase) en vez de 1.0f fijo
+    // para que un offset de calibracion del MPU6050 (ej. 0.92 g o 1.10 g en reposo) no bloquee los pasos.
+    float magnitud = sqrtf(muestra.acelX * muestra.acelX + muestra.acelY * muestra.acelY + muestra.acelZ * muestra.acelZ);
+    if (!gravedadLista)
+        {
+        gravedadBase = magnitud;
+        gravedadLista = true;
+        }
+    else
+        {
+        gravedadBase = 0.985f * gravedadBase + 0.015f * magnitud;
+        }
+    float exceso = magnitud - gravedadBase;
 
     // El calculo de los valores que va a tratar el resto de la funcion, vamos a usar una media movil
     // que funciona a través de un pseudo FIFO
@@ -244,8 +256,9 @@ static constexpr uint8_t FUNCION_ALTERNATIVA_SDA = GPIO_AF9_I2C3;
 
 
 // ajustes para lo que es la comunicación como tal
-static constexpr uint32_t VELOCIDAD_I2C_HZ = 400000;
-static constexpr uint32_t TIMEOUT_I2C_MS = 10;
+// 100 kHz es mucho mas estable en protoboard/cables largos que 400 kHz (14 bytes tardan solo ~1.5 ms a 50 Hz)
+static constexpr uint32_t VELOCIDAD_I2C_HZ = 100000;
+static constexpr uint32_t TIMEOUT_I2C_MS = 15;
 
 // (pend) paso 5: ahora son globales con enlace C para que stm32f4xx_it.c (que es C) los pueda usar, como htim10
 extern "C"
@@ -382,18 +395,19 @@ static status_t i2cIniciar()
     }
 
 
-// HAL espera la direccion de 7 bits desplazada un bit a la izquierda
-static constexpr uint16_t DIRECCION_HAL = DIRECCION_I2C_IMU << 1;
+// HAL espera la direccion de 7 bits desplazada un bit a la izquierda.
+// Se auto-detecta 0x68 (AD0 a GND) o 0x69 (AD0 a VCC) al iniciar el sensor.
+static uint16_t direccionHalActiva = static_cast<uint16_t>(DIRECCION_I2C_IMU << 1);
 
-// Estas dos funciones son para el inicio y son bloqueantes y pueden ser interrumpidas por RTOS, pero son para el principio asi que debería dar igual
+// Estas dos funciones son para el inicio y son bloqueantes y pueden ser interrupciones por RTOS, pero son para el principio asi que debería dar igual
 static status_t escribirRegistroImu(uint8_t registro, uint8_t valor)
     {
-    return estadoDeHal(HAL_I2C_Mem_Write(&hi2cImu, DIRECCION_HAL, registro, I2C_MEMADD_SIZE_8BIT,
+    return estadoDeHal(HAL_I2C_Mem_Write(&hi2cImu, direccionHalActiva, registro, I2C_MEMADD_SIZE_8BIT,
                                          &valor, 1, TIMEOUT_I2C_MS));
     }
 static status_t leerRegistrosImu(uint8_t registro, uint8_t *destino, uint16_t cantidad)
     {
-    return estadoDeHal(HAL_I2C_Mem_Read(&hi2cImu, DIRECCION_HAL, registro, I2C_MEMADD_SIZE_8BIT,
+    return estadoDeHal(HAL_I2C_Mem_Read(&hi2cImu, direccionHalActiva, registro, I2C_MEMADD_SIZE_8BIT,
                                         destino, cantidad, TIMEOUT_I2C_MS));
     }
 
@@ -407,12 +421,19 @@ status_t imuIniciarSensor(uint8_t *quienSoy)
         return estado;
         }
 
-    // Hace un check de quien es el sensor que está escuchando, si no hay nadie no hace nada y acaba y se queja
+    // Prueba primero 0x68 (AD0=GND) y, si no contesta, 0x69 (AD0=VCC)
     uint8_t identidad = 0;
+    direccionHalActiva = static_cast<uint16_t>(0x68u << 1);
     estado = leerRegistrosImu(REG_WHO_AM_I, &identidad, 1);
     if (estado != STATUS_OK)
         {
-        return estado;
+        direccionHalActiva = static_cast<uint16_t>(0x69u << 1);
+        estado = leerRegistrosImu(REG_WHO_AM_I, &identidad, 1);
+        if (estado != STATUS_OK)
+            {
+            direccionHalActiva = static_cast<uint16_t>(DIRECCION_I2C_IMU << 1);
+            return estado;
+            }
         }
     if (quienSoy != nullptr)
         {
@@ -465,7 +486,7 @@ status_t imuLeerMuestraBloqueante(MuestraFisicaImu *salida)
 // funcione más rápido y se adapte al sistema mejor
 
 // Parametros para esta parte el especifico
-static constexpr uint32_t TIMEOUT_DMA_MS = 5;   // la lectura real tarda ~0.4 ms (no tomar como referencia esto es de pruebas mías)
+static constexpr uint32_t TIMEOUT_DMA_MS = 10;   // a 100 kHz la rafaga de 14 bytes tarda ~1.5 ms
 static constexpr uint8_t PULSOS_RECUPERACION = 9;  // un byte (8 bits) mas el ack
 
 // Lo que dijo la interrupcion al terminar
@@ -564,7 +585,7 @@ status_t imuLecturaDmaArrancar(uint8_t *destino)
     resultadoDma = STATUS_ERROR;
 
     // Esta es la llamada como tal que empieza la lectura sin bloquear
-    HAL_StatusTypeDef resultado = HAL_I2C_Mem_Read_DMA(&hi2cImu, DIRECCION_HAL, REG_ACCEL_XOUT_H,
+    HAL_StatusTypeDef resultado = HAL_I2C_Mem_Read_DMA(&hi2cImu, direccionHalActiva, REG_ACCEL_XOUT_H,
                                                        I2C_MEMADD_SIZE_8BIT, destino, LONGITUD_RAFAGA_IMU);
     if (resultado != HAL_OK)
         {

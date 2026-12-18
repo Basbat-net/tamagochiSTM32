@@ -96,6 +96,8 @@ struct DetectorPasos
     bool hayUltimoPaso;                            // ya se ha detectado algun paso valido
     uint8_t pasosSeguidos;                         // pasos validos seguidos hasta ahora
     bool caminando;                                // ya hay suficientes pasos seguidos como para fiarse
+    float gravedadBase;                            // linea base de gravedad (absorbe el offset del sensor)
+    bool gravedadLista;                            // true tras inicializar gravedadBase con la primera muestra
 
     void iniciar();
     void reiniciarPasos();

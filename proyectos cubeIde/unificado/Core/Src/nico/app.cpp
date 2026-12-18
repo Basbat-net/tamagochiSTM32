@@ -35,6 +35,7 @@
 #include "JuegoSecuencia.h"
 #include "JuegoEnfermeria.h"
 #include "JuegoPelota.h"
+#include "JuegoLaberinto.h"    // [NUEVO] laberinto aleatorio con acelerometro/IMU
 #include "dibujo.h"           // [UNIFICADO] pantalla y grafico:: de Guillermo (antes Graficos.h, PantallaTFT.h y Sprites.h)
 #include "SpritesJuego.h"      // [UNIFICADO] comida, arbusto, pajaro y balon en 16 bits
 #include "usuario.hpp"         // [UNIFICADO] esperar() de Guillermo
@@ -57,6 +58,7 @@ enum class EstadoApp {
     JUGANDO_SECUENCIA,
     JUGANDO_ENFERMERIA,
     JUGANDO_PELOTA,
+    JUGANDO_LABERINTO,  // [NUEVO] laberinto con IMU
     CONTROLES,          // [NUEVO] explicación antes de cada juego
     POKEDEX,            // [NUEVO]
     HUEVO,              // [NUEVO]
@@ -84,6 +86,7 @@ uint32_t msDesdeUltimaVez(uint32_t& anterior) {
 //    CENTRO corto = INTRO / OK          CENTRO largo (800 ms) = ESC / volver
 // =====================================================================
 extern Compartido<bool> imuOk;                                                 // [TamagotchiAlphaV1] estado del MPU6050
+extern Compartido<float> inclinacionX, inclinacionY;                           // [NUEVO] inclinacion IMU para el laberinto
 extern Compartido<bool> izqPulsado, centroPulsado, derPulsado;                 // apretado ahora mismo
 extern Compartido<uint8_t> izqPulsaciones, centroPulsaciones, derPulsaciones;   // cuentan pulsaciones
 extern Compartido<uint8_t> centroCortas, centroLargas;                         // cortas y largas del CENTRO
@@ -147,9 +150,9 @@ TextoNum textoPeso(float kg, int decimales) {
 
 // [STM32] Menú de juegos: en el PC cada juego tenía su tecla (C, D, T, M, P, E).
 // Con 3 botones se elige con un cursor. Las condiciones son las mismas de Javier.
-enum class OpcionMenu : uint8_t { CORRER, MUY_SUCIA, TOQUES, MEMORIA, PELOTA, ENFERMERIA, COCINA, DUCHA, DORMIR };
+enum class OpcionMenu : uint8_t { CORRER, MUY_SUCIA, TOQUES, MEMORIA, PELOTA, LABERINTO, ENFERMERIA, COCINA, DUCHA, DORMIR };
 
-int construirMenuJuegos(const Mascota& mascota, OpcionMenu opciones[8]) {
+int construirMenuJuegos(const Mascota& mascota, OpcionMenu opciones[9]) {
     int n = 0;
     if (mascota.estaEnferma()) {
         opciones[n++] = OpcionMenu::ENFERMERIA;
@@ -159,6 +162,7 @@ int construirMenuJuegos(const Mascota& mascota, OpcionMenu opciones[8]) {
         opciones[n++] = OpcionMenu::TOQUES;
         opciones[n++] = OpcionMenu::MEMORIA;
         opciones[n++] = OpcionMenu::PELOTA;
+        opciones[n++] = OpcionMenu::LABERINTO;
     }
     opciones[n++] = OpcionMenu::COCINA;
     opciones[n++] = OpcionMenu::DUCHA;
@@ -182,11 +186,11 @@ void dibujarMenuJuegos(PrestamoFrame& f, const Mascota& mascota, int cursor) {
         return;
     }
 
-    OpcionMenu opciones[8];
+    OpcionMenu opciones[9];
     int n = construirMenuJuegos(mascota, opciones);
 
-    // Interfaz nueva de Javier: opciones centradas
-    int y = 39;
+    // Interfaz nueva de Javier: opciones centradas (8 opciones caben en y = 38..116)
+    int y = 38;
     if (mascota.estaEnferma()) {
         Dibujo::textoCentrado(f, y, "ENFERMA! CURALA", Dibujo::colorStatRojo()); y += 12;
     }
@@ -200,17 +204,18 @@ void dibujarMenuJuegos(PrestamoFrame& f, const Mascota& mascota, int cursor) {
         case OpcionMenu::TOQUES:     texto = "TOQUES";      break;
         case OpcionMenu::MEMORIA:    texto = "MEMORIA";     break;
         case OpcionMenu::PELOTA:     texto = "PELOTA";      break;
+        case OpcionMenu::LABERINTO:  texto = "LABERINTO";   color = Dibujo::colorStatCom(); break;
         case OpcionMenu::COCINA:     texto = "COCINA";      color = Dibujo::colorStatFel(); break;
         case OpcionMenu::DUCHA:      texto = "DUCHA";       color = Dibujo::colorStatEne(); break;
         case OpcionMenu::DORMIR:     texto = "DORMIR";      color = puedeDormirAhora(mascota) ? Dibujo::colorStatMorado() : Dibujo::colorTextoGris(); break;
         }
         if (i == cursor) {
-            grafico::rectanguloRelleno(f, 14, y - 2, 100, 11, Dibujo::colorTituloBg());
-            grafico::rectanguloRelleno(f, 14, y + 7, 100, 2, Dibujo::colorTituloSombra());
+            grafico::rectanguloRelleno(f, 14, y - 1, 100, 10, Dibujo::colorTituloBg());
+            grafico::rectanguloRelleno(f, 14, y + 8, 100, 1, Dibujo::colorTituloSombra());
             grafico::texto(f, ">", 17, y, Dibujo::colorTituloTxt(), 1);
         }
         Dibujo::textoCentrado(f, y, texto, color);
-        y += 11;
+        y += 10;
     }
 
     Dibujo::textoCentrado(f, 126, "[I/D] MOVER [C] OK", Dibujo::colorTexto());
@@ -315,6 +320,15 @@ void dibujarPantallaControles(PrestamoFrame& f, OpcionMenu juego) {
         lineas[2] = "DA TOQUES CON LA";
         lineas[3] = "CABEZA. QUE NO";
         lineas[4] = "TOQUE EL SUELO!";
+        break;
+    case OpcionMenu::LABERINTO:
+        titulo = "LABERINTO";
+        lineas[0] = "CAMINA PARA DAR";
+        lineas[1] = "PASOS (SIN BOTON)";
+        lineas[2] = "INCLINA EN CRUCES";
+        lineas[3] = "DE 20 A 70 PASOS";
+        lineas[4] = "[C] CENTRAR IMU";
+        lineas[5] = "FEL:+1  ENE:-0.5";
         break;
     case OpcionMenu::ENFERMERIA:
         titulo = "ENFERMERIA";
@@ -1223,6 +1237,153 @@ void dibujarJuegoDormir(PrestamoFrame& f, const Mascota& mascota,
 }
 
 // =====================================================================
+//  [NUEVO] LABERINTO CON IMU (20..70 pasos, dificultad variable, dia/noche)
+// =====================================================================
+void dibujarJuegoLaberinto(PrestamoFrame& f, const JuegoLaberinto& juego,
+    const Mascota& mascota, bool hayImu, uint32_t ahora) {
+    const bool noche = Dibujo::esModoNoche();
+    const Pixel cFondoExt = noche ? Paleta::NOCHE_FONDO_OSC   : Paleta::FONDO_OSC;
+    const Pixel cSuelo    = noche ? Paleta::NOCHE_PANEL       : Paleta::CREMA;
+    const Pixel cPared    = noche ? Paleta::NOCHE_MARCO_LUZ   : Paleta::MARCO_BORDE;
+    const Pixel cRastro   = noche ? Paleta::NOCHE_MARCO_MEDIO : Paleta::TITULO_SOMBRA;
+    const Pixel cSalida   = noche ? Paleta::NOCHE_STAT_FEL    : Paleta::VERDE;
+
+    grafico::rellenar(f, cFondoExt);
+
+    // HUD superior (y = 0..25)
+    grafico::rectanguloRelleno(f, 0, 0, PANTALLA_ANCHO, 25, Paleta::NEGRO);
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "PAS:%d/%d", juego.obtenerPasosDados(), JuegoLaberinto::MAX_PASOS_SALIDA);
+    grafico::texto(f, buf, 4, 3, Paleta::AMARILLO, 1);
+
+    const char* dif = juego.nombreDificultad();
+    grafico::texto(f, dif, static_cast<int16_t>(124 - 6 * static_cast<int>(std::strlen(dif))), 3, Paleta::CIAN, 1);
+
+    std::snprintf(buf, sizeof(buf), "E:%d C:%d", mascota.obtenerEnergia(), mascota.obtenerComida());
+    grafico::texto(f, buf, 4, 14, Paleta::BLANCO, 1);
+    const char* txtImu = hayImu ? "IMU OK" : "SIN IMU";
+    grafico::texto(f, txtImu, static_cast<int16_t>(124 - 6 * static_cast<int>(std::strlen(txtImu))), 14,
+        hayImu ? Paleta::VERDE : Paleta::ROJO, 1);
+
+    // Tablero del laberinto centrado entre y = 26..147
+    const int w = juego.obtenerAncho();
+    const int h = juego.obtenerAlto();
+    const int tam = 120 / ((w > h) ? w : h);
+    const int anchoPx = w * tam;
+    const int altoPx = h * tam;
+    const int ox = (PANTALLA_ANCHO - anchoPx) / 2;
+    const int oy = 26 + (122 - altoPx) / 2;
+
+    grafico::rectanguloRelleno(f, static_cast<int16_t>(ox), static_cast<int16_t>(oy),
+        static_cast<int16_t>(anchoPx + 1), static_cast<int16_t>(altoPx + 1), cSuelo);
+
+    // Rastro de casillas visitadas
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (juego.estaVisitado(x, y)) {
+                int cx = ox + x * tam + tam / 2;
+                int cy = oy + y * tam + tam / 2;
+                grafico::rectanguloRelleno(f, static_cast<int16_t>(cx - 1), static_cast<int16_t>(cy - 1), 2, 2, cRastro);
+            }
+        }
+    }
+
+    // Casilla de salida (verde con destello amarillo)
+    {
+        int sx = ox + juego.obtenerSalidaX() * tam;
+        int sy = oy + juego.obtenerSalidaY() * tam;
+        grafico::rectanguloRelleno(f, static_cast<int16_t>(sx + 2), static_cast<int16_t>(sy + 2),
+            static_cast<int16_t>(tam - 3), static_cast<int16_t>(tam - 3), cSalida);
+        Pixel brillo = ((ahora / 250) % 2 == 0) ? Paleta::AMARILLO : Paleta::BLANCO;
+        int cx = sx + tam / 2;
+        int cy = sy + tam / 2;
+        grafico::rectanguloRelleno(f, static_cast<int16_t>(cx - 1), static_cast<int16_t>(cy - 1), 3, 3, brillo);
+    }
+
+    // Paredes interiores y borde exterior
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            const uint8_t p = juego.obtenerPasillos(x, y);
+            const int x0 = ox + x * tam;
+            const int y0 = oy + y * tam;
+            if ((p & DIR_LAB_NORTE) == 0)
+                grafico::rectanguloRelleno(f, static_cast<int16_t>(x0), static_cast<int16_t>(y0), static_cast<int16_t>(tam + 1), 1, cPared);
+            if ((p & DIR_LAB_SUR) == 0)
+                grafico::rectanguloRelleno(f, static_cast<int16_t>(x0), static_cast<int16_t>(y0 + tam), static_cast<int16_t>(tam + 1), 1, cPared);
+            if ((p & DIR_LAB_OESTE) == 0)
+                grafico::rectanguloRelleno(f, static_cast<int16_t>(x0), static_cast<int16_t>(y0), 1, static_cast<int16_t>(tam + 1), cPared);
+            if ((p & DIR_LAB_ESTE) == 0)
+                grafico::rectanguloRelleno(f, static_cast<int16_t>(x0 + tam), static_cast<int16_t>(y0), 1, static_cast<int16_t>(tam + 1), cPared);
+        }
+    }
+
+    // Mascota real (sprite de la especie activa) en su casilla del laberinto
+    {
+        const int px = ox + juego.obtenerJugadorX() * tam;
+        const int py = oy + juego.obtenerJugadorY() * tam;
+        const int tamPet = (tam >= 16) ? 16 : 14;
+        const int mx = px + (tam - tamPet) / 2;
+        const int my = py + (tam - tamPet) / 2;
+
+        PoseMascota pose = POSE_DEFAULT;
+        bool espejo = false;
+        switch (juego.obtenerDireccion()) {
+        case DIR_LAB_ESTE:
+            pose = (juego.obtenerPasosDados() % 2 == 0) ? POSE_MOV_IZQ_1 : POSE_MOV_IZQ_2;
+            espejo = true;
+            break;
+        case DIR_LAB_OESTE:
+            pose = (juego.obtenerPasosDados() % 2 == 0) ? POSE_MOV_IZQ_1 : POSE_MOV_IZQ_2;
+            espejo = false;
+            break;
+        case DIR_LAB_NORTE:
+            pose = POSE_ESPALDAS;
+            break;
+        case DIR_LAB_SUR:
+        default:
+            pose = POSE_DEFAULT;
+            break;
+        }
+        Dibujo::mascota(f, especieActual(), pose, mx, my, tamPet, espejo);
+
+        // Flecha roja pequena en el borde hacia donde avanzara el proximo paso
+        const int cx = px + tam / 2;
+        const int cy = py + tam / 2;
+        const int d = (tam / 2) - 1;
+        switch (juego.obtenerDireccion()) {
+        case DIR_LAB_NORTE:
+            grafico::rectanguloRelleno(f, static_cast<int16_t>(cx - 1), static_cast<int16_t>(cy - d), 3, 2, Paleta::ROJO);
+            break;
+        case DIR_LAB_SUR:
+            grafico::rectanguloRelleno(f, static_cast<int16_t>(cx - 1), static_cast<int16_t>(cy + d - 1), 3, 2, Paleta::ROJO);
+            break;
+        case DIR_LAB_OESTE:
+            grafico::rectanguloRelleno(f, static_cast<int16_t>(cx - d), static_cast<int16_t>(cy - 1), 2, 3, Paleta::ROJO);
+            break;
+        case DIR_LAB_ESTE:
+            grafico::rectanguloRelleno(f, static_cast<int16_t>(cx + d - 1), static_cast<int16_t>(cy - 1), 2, 3, Paleta::ROJO);
+            break;
+        default:
+            break;
+        }
+    }
+
+    // Si la IMU no responde, avisa claramente (sin permitir usar botones para hacer trampa)
+    if (!hayImu) {
+        dibujarCartel(f, "CONECTA LA IMU!", "ANDA PARA SALIR", Paleta::STAT_ROJO);
+    }
+
+    // Barra inferior de ayuda
+    grafico::rectanguloRelleno(f, 0, 149, PANTALLA_ANCHO, 11, Paleta::NEGRO);
+    if (hayImu) {
+        Dibujo::textoCentrado(f, 151, "ANDA!  [MANT C] FIN", Paleta::GRIS_CLARO);
+    }
+    else {
+        Dibujo::textoCentrado(f, 151, "SIN IMU [MANT C]FIN", Paleta::ROJO);
+    }
+}
+
+// =====================================================================
 //  3. BUCLE PRINCIPAL (TODO EN UNA SOLA PANTALLA)
 // =====================================================================
 
@@ -1239,6 +1400,8 @@ static JuegoToques juegoToques;
 static JuegoSecuencia juegoSecuencia;
 static JuegoEnfermeria juegoEnfermeria;
 static JuegoPelota juegoPelota;
+static JuegoLaberinto juegoLaberinto;
+static float labCeroX = 0.0f, labCeroY = 0.0f;
 
 // [STM32] sustituye a std::this_thread::sleep_for(): espera a que se cumpla
 // el periodo del fotograma (así la velocidad de los juegos es la misma que en el PC)
@@ -1319,6 +1482,16 @@ static void empezarJuego(OpcionMenu juego) {
     case OpcionMenu::PELOTA:
         juegoPelota.reiniciar();
         estadoActual = EstadoApp::JUGANDO_PELOTA;
+        break;
+    case OpcionMenu::LABERINTO:
+        if (!semillaPuesta) {
+            std::srand(HAL_GetTick() ^ (SysTick->VAL << 8));
+            semillaPuesta = true;
+        }
+        juegoLaberinto.reiniciar();
+        labCeroX = inclinacionX.leer();
+        labCeroY = inclinacionY.leer();
+        estadoActual = EstadoApp::JUGANDO_LABERINTO;
         break;
     default:
         break;
@@ -1427,11 +1600,12 @@ extern "C" void App_Fotograma(void) {
     // [NUEVO] Efectos de los venenos de la cocina (van bajando la energía poco a poco)
     Efectos::actualizar(miMascota, HAL_GetTick());
 
-    // [NUEVO] Pasos del sensor (cuando esté conectado): abren el huevo
-    if (uint16_t pasos = pasosDelSensor()) {
+    // [NUEVO] Pasos del sensor (acelerometro IMU): abren el huevo y mueven en el laberinto
+    const uint16_t pasosNuevosSensor = pasosDelSensor();
+    if (pasosNuevosSensor > 0) {
         uint8_t e = Pokedex::datos().especieHuevo;
         bool repetida = Pokedex::estaDesbloqueada(e);
-        uint8_t nace = Pokedex::sumarPasos(pasos);
+        uint8_t nace = Pokedex::sumarPasos(pasosNuevosSensor);
         if (nace != SIN_ESPECIE) alNacer(nace, repetida);
         if (estadoActual == EstadoApp::HUEVO) {
             ultimoTambaleo = HAL_GetTick();
@@ -1511,7 +1685,7 @@ extern "C" void App_Fotograma(void) {
     // 3. MENÚ DE JUEGOS
     else if (estadoActual == EstadoApp::MENU_JUEGOS) {
         comprobarHuevo();
-        OpcionMenu opciones[8];
+        OpcionMenu opciones[9];
         int numOpciones = construirMenuJuegos(miMascota, opciones);
         if (cursorMenu >= numOpciones) { cursorMenu = 0; necesitaRedibujar = true; }
 
@@ -1538,6 +1712,7 @@ extern "C" void App_Fotograma(void) {
         bool pulsoT = pulsoIntro && elegida == OpcionMenu::TOQUES;
         bool pulsoM = pulsoIntro && elegida == OpcionMenu::MEMORIA;
         bool pulsoP = pulsoIntro && elegida == OpcionMenu::PELOTA;
+        bool pulsoL = pulsoIntro && elegida == OpcionMenu::LABERINTO;
         bool pulsoE = pulsoIntro && elegida == OpcionMenu::ENFERMERIA;
         bool pulsoCorrer = pulsoIntro && elegida == OpcionMenu::CORRER;
 
@@ -1572,6 +1747,7 @@ extern "C" void App_Fotograma(void) {
             else if (pulsoM && !miMascota.estaEnferma()) elegido = OpcionMenu::MEMORIA;
             else if (pulsoE && miMascota.estaEnferma()) elegido = OpcionMenu::ENFERMERIA;
             else if (pulsoP && !miMascota.estaEnferma()) elegido = OpcionMenu::PELOTA;
+            else if (pulsoL && !miMascota.estaEnferma()) elegido = OpcionMenu::LABERINTO;
 
             if (elegido != OpcionMenu::MUY_SUCIA) {
                 juegoPendiente = elegido;
@@ -2005,5 +2181,63 @@ extern "C" void App_Fotograma(void) {
             necesitaRedibujar = true;
         }
         esperarFotograma(15);   // [UNIFICADO] mas fotogramas = pasos de 1-2 px (el movimiento va por tiempo)
+    }
+    // 11. LABERINTO CON IMU (20..70 pasos, dificultad aleatoria, +1 FEL/paso, -0.5 ENE/paso con regeneracion por comida)
+    else if (estadoActual == EstadoApp::JUGANDO_LABERINTO) {
+        const bool hayImu = imuOk.leer();
+        const bool salir = pulsoEsc;
+
+        if (salir) {
+            estadoActual = EstadoApp::MENU_JUEGOS;
+            necesitaRedibujar = true;
+            return;
+        }
+
+        // Con IMU activa, pulsar CENTRO corto solo recalibra el 0 de inclinacion (NUNCA mueve la mascota)
+        if (hayImu && pulsoIntro) {
+            labCeroX = inclinacionX.leer();
+            labCeroY = inclinacionY.leer();
+        }
+
+        const float dx = inclinacionX.leer() - labCeroX;
+        const float dy = inclinacionY.leer() - labCeroY;
+        juegoLaberinto.actualizar(hayImu, pasosNuevosSensor, dx, dy);
+
+        dibujarJuegoLaberinto(Dibujo::frame(), juegoLaberinto, miMascota, hayImu, HAL_GetTick());
+        Dibujo::mostrar();
+
+        if (juegoLaberinto.haGanado()) {
+            vibrar(200);
+            const int pasos = juegoLaberinto.obtenerPasosDados();
+            const int eneGastada = pasos / 2;
+            const int eneRegen = miMascota.registrarLaberinto(pasos);
+
+            if (miMascota.obtenerEstado() == EstadoMascota::MUERTO) {
+                dibujarCartel(Dibujo::frame(), "HAS MUERTO!", "SIN ENERGIA", Paleta::ROJO);
+            }
+            else {
+                char l1[24], l2[24];
+                std::snprintf(l1, sizeof(l1), "SALISTE! %d PAS", pasos);
+                if (eneRegen > 0) {
+                    std::snprintf(l2, sizeof(l2), "F+%d E-%d R+%d", pasos, eneGastada, eneRegen);
+                }
+                else {
+                    std::snprintf(l2, sizeof(l2), "FEL+%d ENE-%d", pasos, eneGastada);
+                }
+                dibujarCartel(Dibujo::frame(), l1, l2, Paleta::VERDE_OSC);
+            }
+            Dibujo::mostrar();
+            esperarConVentana(2000);
+            estadoActual = EstadoApp::MENU_JUEGOS;
+            necesitaRedibujar = true;
+        }
+        else if (juegoLaberinto.haPerdido()) {
+            dibujarCartel(Dibujo::frame(), "LIMITE 70 PASOS", "NO SALISTE!", Paleta::STAT_ROJO);
+            Dibujo::mostrar();
+            esperarConVentana(1800);
+            estadoActual = EstadoApp::MENU_JUEGOS;
+            necesitaRedibujar = true;
+        }
+        esperarFotograma(20);
     }
 }
